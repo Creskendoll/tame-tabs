@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 describe('Options sticky top bar', () => {
-  it('renders a sticky header with the logo, strategy cards, and no Options pill', () => {
+  it('renders a sticky header with logo and nav, and strategy buttons inside the strategy card', () => {
     const html = renderToStaticMarkup(createElement(OptionsApp));
     expect(html).toContain(
       'sticky top-0 z-30 border-b border-base-300 bg-base-100/95 backdrop-blur',
@@ -52,8 +52,25 @@ describe('Options sticky top bar', () => {
     expect(html).toContain('class="h-8 w-8 shrink-0"');
     expect(html).not.toContain('badge badge-outline');
     expect(html).not.toContain('>Options<');
+    expect(html).toContain('<h2 class="card-title text-xl">Grouping strategy</h2>');
+    expect(html).toContain('href="#strategy"');
+    expect(html).toContain('>Grouping strategy</a>');
+    expect(html).not.toContain('Strategy &amp; Parameters');
+    expect(html).toContain('scroll-mt-44');
 
-    const buttons = html.match(/<button[^>]*>/g) ?? [];
+    const headerHtml = html.slice(0, html.indexOf('</header>'));
+    expect(headerHtml).not.toContain('cursor-pointer');
+    expect(headerHtml).not.toContain('Subdirectory');
+    expect(headerHtml).not.toContain('Base Domain');
+    expect(headerHtml).not.toContain('Site Category');
+    expect(headerHtml).toContain('>Grouping strategy</a>');
+
+    const strategySectionHtml = html.slice(
+      html.indexOf('id="strategy"'),
+      html.indexOf('id="naming"'),
+    );
+    expect(strategySectionHtml).toContain('role="group" aria-label="Grouping strategy"');
+    const buttons = strategySectionHtml.match(/<button[^>]*>/g) ?? [];
     const strategyButtons = buttons.filter((button) => button.includes('cursor-pointer'));
     expect(strategyButtons).toHaveLength(3);
     expect(strategyButtons.filter((button) => button.includes('aria-pressed="true"'))).toHaveLength(
@@ -66,14 +83,12 @@ describe('Options sticky top bar', () => {
       expect(button).toContain('gap-2');
       expect(button).toContain('text-center');
     }
-    expect(html).toContain('Subdirectory');
-    expect(html).toContain('Base Domain');
-    expect(html).toContain('Site Category');
-    expect(html).toContain('scroll-mt-44');
+    expect(strategySectionHtml).toContain('Subdirectory');
+    expect(strategySectionHtml).toContain('Base Domain');
+    expect(strategySectionHtml).toContain('Site Category');
 
-    const headerHtml = html.slice(0, html.indexOf('</header>'));
     const buttonMarkup =
-      headerHtml.match(/<button[^>]*aria-pressed[^>]*>[\s\S]*?<\/button>/g) ?? [];
+      strategySectionHtml.match(/<button[^>]*cursor-pointer[^>]*>[\s\S]*?<\/button>/g) ?? [];
     expect(buttonMarkup).toHaveLength(3);
     const icons = new Set<string>();
     for (const markup of buttonMarkup) {
@@ -108,9 +123,6 @@ describe('strategy-scoped Options visibility', () => {
 
     expect(strategySection).toContain('Respect subdomains');
     expect(strategySection).not.toContain('Site Category checks your domain rules first');
-    expect(strategySection).not.toContain(
-      'Group tabs by the deepest shared path segment on a site.',
-    );
     expect(strategySection).toContain('Minimum tabs per group');
     expect(strategySection).toContain('Group color mode');
 

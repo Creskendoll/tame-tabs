@@ -170,7 +170,12 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
   await expect(logo).toBeVisible();
   await expect(page.getByText('Options', { exact: true })).toHaveCount(0);
 
-  const strategyGroup = header.getByRole('group', { name: 'Strategy & Parameters' });
+  const strategySection = page.locator('#strategy');
+  await expect(strategySection.getByRole('heading', { name: 'Grouping strategy' })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Grouping strategy' })).toBeVisible();
+  await expect(header.getByRole('button')).toHaveCount(0);
+  await expect(header.getByRole('group')).toHaveCount(0);
+  const strategyGroup = strategySection.getByRole('group', { name: 'Grouping strategy' });
   const subdirectoryCard = strategyGroup.getByRole('button', {
     name: 'Subdirectory',
     exact: true,
@@ -291,7 +296,7 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
 
   await page.locator('#preference-locale').selectOption('de');
   await expect(page.getByRole('heading', { name: 'Tidy Tabs Einstellungen' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Strategie & Parameter' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Gruppierungsstrategie' }).first()).toBeVisible();
 
   await page.locator('#preference-locale').selectOption('en-US');
   await page.locator('#preference-theme').selectOption('system');
