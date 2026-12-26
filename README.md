@@ -14,12 +14,14 @@ A lightweight Chrome extension that keeps your tabs in order by turning related 
   - **Subdirectory** — group tabs by the deepest shared path segment on a site (e.g. `Example • Docs`).
   - **Base Domain** — group tabs that share the same registrable domain.
   - **Site Category** — group tabs into 12 built-in categories using your domain rules and URL/title keywords, with optional Chrome Built-in Local AI for unmatched sites.
-- **Tokenized naming templates**: customize titles with `{domain}`, `{tld}`, `{subdomain}`, `{pathSegment}`, `{category}`, `{count}`, and `{sep}`, plus a live preview and automatic TLD disambiguation for colliding domains.
-- **Domain overrides & custom categories**: map any domain to a category (applies across every strategy), add your own color-coded categories, and cascade-delete safely.
-- **Currently Grouped Tabs**: rename, recolor, ungroup, dissolve, or focus tabs in Tidy Tabs–managed groups while user-created groups stay read-only.
+- **Popup quick controls**: toggle the extension and auto-grouping, group tabs now, switch strategies with an inline 3-button selector, and see your keyboard shortcuts at a glance.
+- **Options page**: sticky header navigation with strategy-scoped sections — only the settings relevant to the active strategy are shown.
+- **Tokenized naming templates**: customize titles with `{domain}`, `{tld}`, `{subdomain}`, `{pathSegment}`, `{category}`, `{count}`, and `{sep}`, plus live previews, automatic TLD disambiguation for colliding domains, and instant managed-group title refresh on edit.
+- **Domain overrides & custom categories**: map any domain to a category (applies across every strategy), add your own color-coded categories, customize built-in category colors, and cascade-delete safely.
+- **Currently Grouped Tabs**: recolor, rename (inline with debounced save), reset, ungroup, dissolve, or focus tabs in Tidy Tabs–managed groups while user-created groups stay read-only.
 - **Optional Local AI**: disabled by default; uses Chrome Built-in AI (Prompt API) when available, caches classifications locally per domain, and lets you override or clear results.
 - **8 languages**: English (US/UK), German, French, Turkish, Italian, Spanish, and Portuguese — with automatic browser-language detection and `en-US` fallback.
-- **4 DaisyUI themes**: System, Light, Dark, and Playful (`cupcake`), applied live to both the popup and options page.
+- **3 DaisyUI themes**: System, Light (`cupcake`), and Dark (`dim`), applied live to both the popup and options page.
 
 ## Install (load unpacked)
 
@@ -43,15 +45,15 @@ Requirements: a Chromium-based browser with Manifest V3 support (Chrome 120+ rec
 | Group tabs in the current window now | `Alt+Shift+G` |
 | Toggle automatic tab grouping | `Alt+Shift+A` |
 
-Change shortcuts at any time from **Options → Preferences → Configure in Chrome**, which opens `chrome://extensions/shortcuts`.
+Current shortcuts are also displayed in the popup. Change them at any time from **Options → Preferences → Configure in Chrome**, which opens `chrome://extensions/shortcuts`.
 
 ## Screenshots
 
-| Strategy & Parameters | Currently Grouped Tabs |
+| Grouping strategy | Currently Grouped Tabs |
 |---|---|
-| ![Strategy and parameters](docs/screenshots/options-strategy.png) | ![Currently grouped tabs](docs/screenshots/options-grouped-tabs.png) |
+| ![Grouping strategy](docs/screenshots/options-strategy.png) | ![Currently grouped tabs](docs/screenshots/options-grouped-tabs.png) |
 
-![Preferences with the Playful theme](docs/screenshots/options-themes-playful.png)
+![Preferences with the Dark (dim) theme](docs/screenshots/options-preferences-dark.png)
 
 Screenshots are generated from the built extension with `pnpm run screenshots`.
 

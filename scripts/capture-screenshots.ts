@@ -115,7 +115,7 @@ async function main(): Promise<void> {
     const popupPage = await context.newPage();
     await popupPage.setViewportSize({ width: 340, height: 620 });
     await popupPage.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
-    await popupPage.getByText(/grouped ·/).waitFor();
+    await popupPage.getByRole('button', { name: 'Group Tabs Now' }).waitFor();
     await popupPage.locator('main').screenshot({
       path: resolve(OUTPUT_DIR, 'popup.png'),
     });
@@ -133,13 +133,13 @@ async function main(): Promise<void> {
 
     const themed = await sendMessage(optionsPage, {
       type: 'UPDATE_SETTINGS',
-      patch: { theme: 'light' },
+      patch: { theme: 'dark' },
     });
     assertOk(themed, 'UPDATE_SETTINGS theme');
-    await optionsPage.locator('html[data-theme="cupcake"]').waitFor();
+    await optionsPage.locator('html[data-theme="dim"]').waitFor();
     await optionsPage.locator('#preferences table tr').first().waitFor();
     await optionsPage.locator('#preferences').screenshot({
-      path: resolve(OUTPUT_DIR, 'options-themes-playful.png'),
+      path: resolve(OUTPUT_DIR, 'options-preferences-dark.png'),
     });
 
     console.log(`Saved screenshots to ${OUTPUT_DIR}`);

@@ -36,7 +36,7 @@
 | `@vitejs/plugin-react` | Official Vite React JSX transform | Official Vite plugin, minimal footprint. |
 | `tailwindcss` | Utility CSS framework (v4) | Required for DaisyUI v5. |
 | `@tailwindcss/vite` | Official Tailwind v4 Vite plugin | Zero PostCSS boilerplate, fast builds. |
-| `daisyui` | UI component & theme library (v5) | Required by stack (`light`, `dark`, `cupcake` themes). |
+| `daisyui` | UI component & theme library (v5) | Required by stack (`cupcake` and `dim` themes, mapped from System/Light/Dark preferences). |
 | `oxlint` | Fast Rust-based linter | Required by stack (replaces ESLint). |
 | `oxfmt` | Fast Rust-based formatter | Required by stack (replaces Prettier). |
 | `vitest` | Unit & integration test runner | Shares Vite config, native TypeScript support. |

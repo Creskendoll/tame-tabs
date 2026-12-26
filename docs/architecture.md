@@ -6,7 +6,7 @@ Tidy Tabs is a 100% local Chrome/Chromium Manifest V3 extension organized around
 
 1. **Pure Domain Layer (`src/shared/`)** — Framework-free, Chrome-API-free TypeScript modules for URL normalization, PSL domain parsing, grouping strategies, tokenized naming, color assignment, i18n formatting, and data contracts. Fully unit-tested in Node via Vitest without browser mocks.
 2. **Background Service Worker (`src/background/`)** — MV3 event-driven orchestrator owning Chrome tab/group mutations, `chrome.storage.local` persistence, managed-group tracking, `chrome.commands` handlers, metadata extraction orchestration, local AI provider execution, and the runtime message router.
-3. **UI Surfaces (`src/popup/`, `src/options/`)** — React + DaisyUI views that never mutate Chrome tab groups directly except via typed messages to the background service worker (or direct reads of `chrome.storage.local` + reactive `chrome.storage.onChanged` updates).
+3. **UI Surfaces (`src/popup/`, `src/options/`)** — React + DaisyUI views that never mutate Chrome tab groups directly except via typed messages to the background service worker (or direct reads of `chrome.storage.local` + reactive `chrome.storage.onChanged` updates). The popup exposes quick controls (enable/auto-grouping toggles, Group Tabs Now, inline 3-button strategy selector, and current keyboard shortcuts); the options page uses a sticky header nav and renders only the sections relevant to the active strategy.
 
 ```mermaid
 flowchart LR
@@ -58,16 +58,16 @@ tidy-tabs/
 │   ├── data-contracts.md
 │   ├── dependencies.md
 │   └── checkpoints.md
-├── openspec/                      # OpenSpec specifications & active change
+├── openspec/                      # OpenSpec specifications & changes
 │   ├── config.yaml
 │   ├── specs/
-│   └── changes/v1-tidy-tabs/
+│   └── changes/
 ├── public/
 │   ├── manifest.json              # Chrome MV3 manifest
 │   └── icons/                     # 16, 32, 48, 128 PNG extension icons
 ├── scripts/
 │   ├── capture-screenshots.ts     # Playwright script generating docs/screenshots/*.png
-│   └── build-manifest.ts          # Optional build-time manifest validation (no deps)
+│   └── node-shims.d.ts            # Type shims for running the script with Node type stripping
 ├── src/
 │   ├── shared/
 │   │   ├── types.ts               # All shared domain types & defaults
@@ -97,7 +97,8 @@ tidy-tabs/
 │   │   │   └── cache.ts           # eTLD+1 AI classification cache over chrome.storage.local
 │   │   └── router.ts              # chrome.runtime.onMessage handler
 │   ├── ui/                        # Shared React primitives & hooks for Popup + Options
-│   │   ├── theme.ts               # DaisyUI theme resolver (system -> light/dark, playful -> cupcake)
+│   │   ├── theme.ts               # DaisyUI theme resolver (light -> cupcake, dark -> dim, system -> prefers-color-scheme)
+│   │   ├── ColorPicker.tsx        # Accessible Chrome group color palette picker
 │   │   ├── useSettings.ts         # Reactive settings hook backed by background/storage
 │   │   ├── useI18n.ts             # Reactive translation hook
 │   │   └── styles.css             # Tailwind CSS v4 + DaisyUI v5 entry
