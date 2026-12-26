@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { normalizeSettings } from '../../src/background/storage';
 import { applyThemePreference, resolveDaisyTheme } from '../../src/ui/theme';
 
 interface FakeMediaQuery {
@@ -58,50 +59,54 @@ afterEach(() => {
 });
 
 describe('CP6.2 DaisyUI theme resolver', () => {
-  it('maps every theme preference, including playful to cupcake', () => {
-    expect(resolveDaisyTheme('light', true)).toBe('light');
-    expect(resolveDaisyTheme('dark', false)).toBe('dark');
-    expect(resolveDaisyTheme('playful', false)).toBe('cupcake');
-    expect(resolveDaisyTheme('playful', true)).toBe('cupcake');
-    expect(resolveDaisyTheme('system', true)).toBe('dark');
-    expect(resolveDaisyTheme('system', false)).toBe('light');
+  it('maps every theme preference to cupcake or dim', () => {
+    expect(resolveDaisyTheme('light', true)).toBe('cupcake');
+    expect(resolveDaisyTheme('dark', false)).toBe('dim');
+    expect(resolveDaisyTheme('system', true)).toBe('dim');
+    expect(resolveDaisyTheme('system', false)).toBe('cupcake');
   });
 
   it('sets data-theme for explicit preferences without subscribing to media queries', () => {
     const env = stubThemeEnvironment(true);
-    applyThemePreference('playful');
+    applyThemePreference('light');
     expect(env.theme()).toBe('cupcake');
     expect(env.matchMedia).not.toHaveBeenCalled();
 
     applyThemePreference('dark');
-    expect(env.theme()).toBe('dark');
+    expect(env.theme()).toBe('dim');
 
     applyThemePreference('light');
-    expect(env.theme()).toBe('light');
+    expect(env.theme()).toBe('cupcake');
   });
 
   it('applies system theme from matchMedia and reacts to change events until cleanup', () => {
     const env = stubThemeEnvironment(false);
     const cleanup = applyThemePreference('system');
     expect(env.matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
-    expect(env.theme()).toBe('light');
+    expect(env.theme()).toBe('cupcake');
 
     env.mediaQuery.emit(true);
-    expect(env.theme()).toBe('dark');
+    expect(env.theme()).toBe('dim');
 
     env.mediaQuery.emit(false);
-    expect(env.theme()).toBe('light');
+    expect(env.theme()).toBe('cupcake');
 
     cleanup();
     expect(env.mediaQuery.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
     env.mediaQuery.emit(true);
-    expect(env.theme()).toBe('light');
+    expect(env.theme()).toBe('cupcake');
   });
 
-  it('uses dark theme immediately for system preference when prefers-color-scheme is dark', () => {
+  it('uses dim theme immediately for system preference when prefers-color-scheme is dark', () => {
     const env = stubThemeEnvironment(true);
     const cleanup = applyThemePreference('system');
-    expect(env.theme()).toBe('dark');
+    expect(env.theme()).toBe('dim');
     cleanup();
+  });
+
+  it('normalizes legacy playful and invalid stored themes', () => {
+    expect(normalizeSettings({ theme: 'playful' }).theme).toBe('light');
+    expect(normalizeSettings({ theme: 'bogus' }).theme).toBe('system');
+    expect(normalizeSettings({ theme: 'dark' }).theme).toBe('dark');
   });
 });

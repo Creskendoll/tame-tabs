@@ -5,7 +5,7 @@ import type { LocalePreference, ThemePreference } from '../../shared/types';
 import { useI18n } from '../../ui/useI18n';
 import { sendBackgroundRequest, useSettings } from '../../ui/useSettings';
 
-const THEMES: ThemePreference[] = ['system', 'light', 'dark', 'playful'];
+const THEMES: ThemePreference[] = ['system', 'light', 'dark'];
 
 export default function PreferencesSection() {
   const { settings, error: settingsError, updateSettings } = useSettings();

@@ -1,18 +1,16 @@
 import { useEffect } from 'react';
 import type { ThemePreference } from '../shared/types';
 
-export type DaisyTheme = 'light' | 'dark' | 'cupcake';
+export type DaisyTheme = 'dim' | 'cupcake';
 
 export function resolveDaisyTheme(preference: ThemePreference, prefersDark: boolean): DaisyTheme {
   switch (preference) {
     case 'light':
-      return 'light';
-    case 'dark':
-      return 'dark';
-    case 'playful':
       return 'cupcake';
+    case 'dark':
+      return 'dim';
     case 'system':
-      return prefersDark ? 'dark' : 'light';
+      return prefersDark ? 'dim' : 'cupcake';
   }
 }
 

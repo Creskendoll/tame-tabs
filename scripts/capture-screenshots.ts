@@ -133,7 +133,7 @@ async function main(): Promise<void> {
 
     const themed = await sendMessage(optionsPage, {
       type: 'UPDATE_SETTINGS',
-      patch: { theme: 'playful' },
+      patch: { theme: 'light' },
     });
     assertOk(themed, 'UPDATE_SETTINGS theme');
     await optionsPage.locator('html[data-theme="cupcake"]').waitFor();

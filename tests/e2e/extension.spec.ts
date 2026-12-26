@@ -282,8 +282,12 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
 
   await expect(page.getByRole('button', { name: 'Configure in Chrome' })).toBeVisible();
 
-  await page.locator('#preference-theme').selectOption('playful');
+  const themeSelect = page.locator('#preference-theme');
+  await expect(themeSelect.locator('option')).toHaveCount(3);
+  await themeSelect.selectOption('light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'cupcake');
+  await themeSelect.selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dim');
 
   await page.locator('#preference-locale').selectOption('de');
   await expect(page.getByRole('heading', { name: 'Tidy Tabs Einstellungen' })).toBeVisible();

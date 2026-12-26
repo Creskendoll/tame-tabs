@@ -2,7 +2,6 @@
 
 @plugin "daisyui" {
   themes:
-    light --default,
-    dark --prefersdark,
-    cupcake;
+    cupcake --default,
+    dim --prefersdark;
 }

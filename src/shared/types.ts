@@ -4,7 +4,7 @@ export { BUILTIN_CATEGORIES };
 
 export type ExtensionStatus = 'enabled' | 'disabled';
 export type GroupingStrategy = 'subdirectory' | 'domain' | 'category';
-export type ThemePreference = 'system' | 'light' | 'dark' | 'playful';
+export type ThemePreference = 'system' | 'light' | 'dark';
 export type ColorMode = 'deterministic' | 'round-robin' | 'fixed';
 
 export type SupportedLocale = 'en-US' | 'en-GB' | 'de' | 'fr' | 'tr' | 'it' | 'es' | 'pt';

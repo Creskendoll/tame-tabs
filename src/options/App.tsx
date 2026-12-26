@@ -96,7 +96,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-base-200 text-base-content">
       <header className="sticky top-0 z-30 border-b border-base-300 bg-base-100/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-6 py-4">
+        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-2">
           <div className="flex flex-wrap items-center gap-3">
             <img src={logoUrl} alt="" width={32} height={32} className="h-8 w-8 shrink-0" />
             <div>
@@ -113,7 +113,7 @@ export default function App() {
                   type="button"
                   aria-pressed={active}
                   title={t(strategy.descriptionKey)}
-                  className={`card card-border flex-row cursor-pointer items-center justify-center gap-2 p-3 text-center text-sm font-semibold transition ${
+                  className={`card card-border flex-row cursor-pointer items-center justify-center gap-2 p-2 text-center text-sm font-semibold transition ${
                     active
                       ? 'border-primary bg-primary/10'
                       : 'hover:border-base-content/30 hover:bg-base-200'

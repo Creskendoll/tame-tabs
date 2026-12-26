@@ -1,10 +1,22 @@
-import { BUILTIN_CATEGORIES, DEFAULT_SETTINGS, type ExtensionSettings } from '../shared/types';
+import {
+  BUILTIN_CATEGORIES,
+  DEFAULT_SETTINGS,
+  type ExtensionSettings,
+  type ThemePreference,
+} from '../shared/types';
 
 export const SETTINGS_KEY = 'tt_settings';
 export const MANAGED_GROUPS_KEY = 'tt_managed_groups';
 
 export function normalizeSettings(raw: unknown): ExtensionSettings {
   const input = raw !== null && typeof raw === 'object' ? (raw as Partial<ExtensionSettings>) : {};
+  const rawTheme = (input as { theme?: unknown }).theme;
+  const theme: ThemePreference =
+    rawTheme === 'system' || rawTheme === 'light' || rawTheme === 'dark'
+      ? rawTheme
+      : rawTheme === 'playful'
+        ? 'light'
+        : DEFAULT_SETTINGS.theme;
   const minTabs = input.minTabsPerGroup;
   const minTabsPerGroup =
     typeof minTabs === 'number' && Number.isInteger(minTabs) && minTabs >= 2
@@ -23,6 +35,7 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
     ...DEFAULT_SETTINGS,
     ...input,
     schemaVersion: 1,
+    theme,
     minTabsPerGroup,
     naming,
     ai,
