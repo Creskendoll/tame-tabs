@@ -72,6 +72,27 @@ export default function App() {
     <main className="w-[340px] space-y-3 bg-base-100 p-4 text-base-content">
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-bold">{t('app.name')}</h1>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm btn-square"
+          aria-label={t('popup.advancedSettings')}
+          title={t('popup.advancedSettings')}
+          onClick={openOptions}
+        >
+          <svg
+            className="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
       </header>
 
       <div className="card card-border bg-base-200">
@@ -133,6 +154,15 @@ export default function App() {
         </div>
       </div>
 
+      <button
+        type="button"
+        className="btn btn-primary btn-sm w-full"
+        disabled={!settings.enabled || grouping}
+        onClick={() => void handleGroupNow()}
+      >
+        {grouping ? t('popup.grouping') : t('popup.groupTabsNow')}
+      </button>
+
       {displayedError ? (
         <div className="alert alert-error py-2 text-xs" role="alert">
           {displayedError}
@@ -144,19 +174,6 @@ export default function App() {
           {feedback.message}
         </div>
       ) : null}
-
-      <button
-        type="button"
-        className="btn btn-primary btn-sm w-full"
-        disabled={!settings.enabled || grouping}
-        onClick={() => void handleGroupNow()}
-      >
-        {grouping ? t('popup.grouping') : t('popup.groupTabsNow')}
-      </button>
-
-      <button type="button" className="btn btn-ghost btn-sm w-full" onClick={openOptions}>
-        {t('popup.advancedSettings')}
-      </button>
     </main>
   );
 }

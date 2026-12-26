@@ -48,6 +48,12 @@ describe('CP6.1 i18n catalogs', () => {
     }
   });
 
+  it('omits the window id from the grouped summary in every locale', () => {
+    for (const catalog of Object.values(CATALOGS)) {
+      expect(catalog['grouped.windowSummary']).not.toContain('{windowId}');
+    }
+  });
+
   it('contains non-empty translations for all 12 built-in categories in every locale', () => {
     for (const catalog of Object.values(CATALOGS)) {
       for (const category of BUILTIN_CATEGORIES) {

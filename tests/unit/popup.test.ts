@@ -9,6 +9,23 @@ const mockSettings = vi.hoisted(() => ({
   current: null as unknown as UseSettingsResult,
 }));
 
+const reactState = vi.hoisted(() => ({
+  feedbackOverride: null as { kind: 'success'; message: string } | null,
+}));
+
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    useState: ((initial: unknown) => {
+      if (initial === null && reactState.feedbackOverride) {
+        return [reactState.feedbackOverride, () => undefined];
+      }
+      return actual.useState(initial as never);
+    }) as unknown as typeof actual.useState,
+  };
+});
+
 vi.mock('../../src/ui/useSettings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/ui/useSettings')>();
   return {
@@ -23,6 +40,7 @@ function renderPopup() {
 
 describe('CP2 popup UI', () => {
   beforeEach(() => {
+    reactState.feedbackOverride = null;
     mockSettings.current = {
       settings: DEFAULT_SETTINGS,
       loading: false,
@@ -38,7 +56,17 @@ describe('CP2 popup UI', () => {
     expect(html).toContain('Auto-Grouping');
     expect(html).toContain('Group Tabs Now');
     expect(html).toContain('Subdirectory');
-    expect(html).toContain('Advanced Settings');
+  });
+
+  it('renders the Advanced Settings gear icon in the header with no bottom text button', () => {
+    const html = renderPopup();
+    const headerHtml = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    expect(headerHtml).toContain('aria-label="Advanced Settings"');
+    expect(headerHtml).toContain('title="Advanced Settings"');
+    expect(headerHtml).toContain('aria-hidden="true"');
+    expect(headerHtml).toContain('<svg');
+    expect(html.slice(html.indexOf('</header>'))).not.toContain('Advanced Settings');
+    expect(html).not.toContain('>Advanced Settings<');
   });
 
   it('renders strategy once as an interactive selector with no header badge', () => {
@@ -59,14 +87,33 @@ describe('CP2 popup UI', () => {
     expect(html).not.toContain('preferences.shortcuts');
   });
 
-  it('orders strategy selector, Group Tabs Now, and Advanced Settings', () => {
+  it('orders strategy selector before Group Tabs Now', () => {
     const html = renderPopup();
     const strategyIndex = html.indexOf('Subdirectory');
     const groupNowIndex = html.indexOf('Group Tabs Now');
-    const advancedIndex = html.indexOf('Advanced Settings');
     expect(strategyIndex).toBeGreaterThanOrEqual(0);
     expect(groupNowIndex).toBeGreaterThan(strategyIndex);
-    expect(advancedIndex).toBeGreaterThan(groupNowIndex);
+  });
+
+  it('renders success feedback after Group Tabs Now', () => {
+    reactState.feedbackOverride = { kind: 'success', message: 'Grouped 5 tabs into 2 groups.' };
+    const html = renderPopup();
+    const groupNowIndex = html.indexOf('Group Tabs Now');
+    const successIndex = html.indexOf('Grouped 5 tabs into 2 groups.');
+    expect(groupNowIndex).toBeGreaterThan(-1);
+    expect(successIndex).toBeGreaterThan(groupNowIndex);
+  });
+
+  it('renders error feedback after Group Tabs Now', () => {
+    mockSettings.current = {
+      ...mockSettings.current,
+      error: 'Something went wrong.',
+    };
+    const html = renderPopup();
+    const groupNowIndex = html.indexOf('Group Tabs Now');
+    const errorIndex = html.indexOf('Something went wrong.');
+    expect(groupNowIndex).toBeGreaterThan(-1);
+    expect(errorIndex).toBeGreaterThan(groupNowIndex);
   });
 
   it('keeps strategy selector and Advanced Settings enabled when master is off', () => {
@@ -78,7 +125,9 @@ describe('CP2 popup UI', () => {
     expect(html).toContain('Disabled');
     expect(html.match(/disabled=""/g)).toHaveLength(2);
     expect(html.match(/aria-pressed=/g)).toHaveLength(3);
-    expect(html).toContain('Advanced Settings');
+    const headerHtml = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
+    expect(headerHtml).toContain('aria-label="Advanced Settings"');
+    expect(headerHtml).not.toContain('disabled=""');
   });
 
   it('waits for settings hydration before mounting live toggle inputs', () => {

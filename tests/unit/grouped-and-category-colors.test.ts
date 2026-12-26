@@ -94,6 +94,38 @@ describe('GroupedTabsSection color indicators and badges', () => {
     expect(html).not.toContain('>Tidy Tabs<');
     expect(html).not.toContain('badge-primary');
   });
+
+  it('renders the window summary as groups and ungrouped counts without the window id', () => {
+    const snapshot: WindowGroupSnapshot = {
+      windowId: 42,
+      groups: [
+        {
+          groupId: 200,
+          title: 'Example',
+          color: 'blue',
+          collapsed: false,
+          managedByTidyTabs: true,
+          tabs: [],
+        },
+        {
+          groupId: 201,
+          title: 'News',
+          color: 'green',
+          collapsed: false,
+          managedByTidyTabs: true,
+          tabs: [],
+        },
+      ],
+      ungroupedEligibleCount: 1,
+    };
+
+    const html = renderToStaticMarkup(
+      createElement(GroupedTabsSection, { initialSnapshot: snapshot }),
+    );
+
+    expect(html).toContain('2 groups · 1 ungrouped eligible tabs');
+    expect(html).not.toMatch(/Window \d+/);
+  });
 });
 
 describe('DomainRulesSection built-in category colors', () => {

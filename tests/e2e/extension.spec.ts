@@ -100,9 +100,12 @@ test('popup renders and quick controls work', async () => {
   expect(buttonLabels.indexOf('Group Tabs Now')).toBeGreaterThan(
     buttonLabels.indexOf('Subdirectory'),
   );
-  expect(buttonLabels.indexOf('Advanced Settings')).toBeGreaterThan(
-    buttonLabels.indexOf('Group Tabs Now'),
-  );
+  expect(buttonLabels).not.toContain('Advanced Settings');
+  const header = page.locator('header');
+  const settingsButton = header.getByRole('button', { name: 'Advanced Settings' });
+  await expect(settingsButton).toBeVisible();
+  await expect(settingsButton).toHaveAttribute('title', 'Advanced Settings');
+  await expect(settingsButton.locator('svg[aria-hidden="true"]')).toHaveCount(1);
 
   await expect(subdirectoryButton).toHaveAttribute('aria-pressed', 'true');
   await domainButton.click();
@@ -145,9 +148,18 @@ test('popup renders and quick controls work', async () => {
   await expect(page.getByLabel('Auto-grouping')).not.toBeChecked();
   await expect(page.getByText('OFF', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Group Tabs Now' }).click();
+  const groupNowButton = page.getByRole('button', { name: 'Group Tabs Now' });
+  await groupNowButton.click();
   await expect(page.getByRole('status')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Advanced Settings' })).toBeEnabled();
+  expect(
+    await groupNowButton.evaluate(
+      (button) =>
+        (button.compareDocumentPosition(document.querySelector('[role="status"]')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0,
+    ),
+  ).toBe(true);
+  await expect(header.getByRole('button', { name: 'Advanced Settings' })).toBeEnabled();
   await page.close();
 });
 
@@ -198,6 +210,7 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
   await expect(page.locator('#domains')).toHaveCount(0);
   await expect(page.locator('#local-ai')).toHaveCount(0);
   await expect(page.getByLabel('Respect subdomains')).toBeVisible();
+  await expect(strategySection.getByLabel('Auto-grouping')).toBeVisible();
   await expect(page.locator('#naming-template-subdirectory')).toBeVisible();
   await expect(page.locator('#naming-template-domain')).toHaveCount(0);
   await expect(page.locator('#naming-template-category')).toHaveCount(0);

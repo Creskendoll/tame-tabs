@@ -129,6 +129,23 @@ export default function StrategySection() {
             <span className="text-xs opacity-60">{t('strategy.minTabsHint')}</span>
           </label>
 
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">{t('popup.autoGrouping')}</span>
+            <label className="flex cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                className="toggle toggle-primary"
+                aria-label={t('popup.autoGroupingAria')}
+                checked={settings.autoGrouping}
+                disabled={!settings.enabled}
+                onChange={(event) => void updateSettings({ autoGrouping: event.target.checked })}
+              />
+              <span className="text-sm">
+                {settings.autoGrouping ? t('common.on') : t('common.off')}
+              </span>
+            </label>
+          </div>
+
           {settings.strategy !== 'category' ? (
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium">{t('strategy.respectSubdomains')}</span>

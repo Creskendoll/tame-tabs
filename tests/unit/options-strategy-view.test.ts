@@ -124,6 +124,8 @@ describe('strategy-scoped Options visibility', () => {
     expect(strategySection).toContain('Respect subdomains');
     expect(strategySection).not.toContain('Site Category checks your domain rules first');
     expect(strategySection).toContain('Minimum tabs per group');
+    expect(strategySection).toContain('Auto-Grouping');
+    expect(strategySection).toContain('aria-label="Auto-grouping"');
     expect(strategySection).toContain('Group color mode');
 
     expect(naming).toContain('id="naming-template-subdirectory"');
@@ -149,6 +151,13 @@ describe('strategy-scoped Options visibility', () => {
     expect(naming).not.toContain('id="naming-template-category"');
   });
 
+  it('disables the Auto-grouping toggle when the extension is off', () => {
+    mockSettings = { ...DEFAULT_SETTINGS, enabled: false, autoGrouping: true };
+    const html = renderToStaticMarkup(createElement(StrategySection));
+    expect(html).toContain('aria-label="Auto-grouping"');
+    expect(html).toMatch(/<input[^>]*aria-label="Auto-grouping"[^>]*disabled=""/);
+  });
+
   it('shows category-only sections and hides respectSubdomains for category', () => {
     const { app, strategySection, naming } = renderForStrategy('category');
 
@@ -162,6 +171,8 @@ describe('strategy-scoped Options visibility', () => {
     expect(strategySection).not.toContain('Site Category checks your domain rules first');
     expect(strategySection).not.toContain('Respect subdomains');
     expect(strategySection).toContain('Minimum tabs per group');
+    expect(strategySection).toContain('Auto-Grouping');
+    expect(strategySection).toContain('aria-label="Auto-grouping"');
     expect(strategySection).toContain('Group color mode');
 
     expect(naming).toContain('id="naming-template-category"');

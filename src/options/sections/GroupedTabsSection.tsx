@@ -191,7 +191,6 @@ export default function GroupedTabsSection({
           <>
             <p className="text-xs opacity-60">
               {t('grouped.windowSummary', {
-                windowId: snapshot.windowId,
                 groupCount: snapshot.groups.length,
                 ungroupedCount: snapshot.ungroupedEligibleCount,
               })}

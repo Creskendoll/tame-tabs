@@ -100,7 +100,7 @@
   "grouped.refresh": "Aktualisieren",
   "grouped.loading": "Fenstergruppen werden geladen…",
   "grouped.noSnapshot": "Keine Fensteraufnahme verfügbar.",
-  "grouped.windowSummary": "Fenster {windowId} · {groupCount} Gruppen · {ungroupedCount} nicht gruppierte geeignete Tabs",
+  "grouped.windowSummary": "{groupCount} Gruppen · {ungroupedCount} nicht gruppierte geeignete Tabs",
   "grouped.noGroups": "Keine Tab-Gruppen in diesem Fenster.",
   "grouped.groupTitleAria": "Gruppentitel",
   "grouped.reset": "Zurücksetzen",

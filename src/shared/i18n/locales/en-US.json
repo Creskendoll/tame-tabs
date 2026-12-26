@@ -100,7 +100,7 @@
   "grouped.refresh": "Refresh",
   "grouped.loading": "Loading window groups…",
   "grouped.noSnapshot": "No window snapshot available.",
-  "grouped.windowSummary": "Window {windowId} · {groupCount} groups · {ungroupedCount} ungrouped eligible tabs",
+  "grouped.windowSummary": "{groupCount} groups · {ungroupedCount} ungrouped eligible tabs",
   "grouped.noGroups": "No tab groups in this window.",
   "grouped.groupTitleAria": "Group title",
   "grouped.reset": "Reset",

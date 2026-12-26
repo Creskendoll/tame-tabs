@@ -100,7 +100,7 @@
   "grouped.refresh": "Yenile",
   "grouped.loading": "Pencere grupları yükleniyor…",
   "grouped.noSnapshot": "Pencere anlık görüntüsü yok.",
-  "grouped.windowSummary": "Pencere {windowId} · {groupCount} grup · {ungroupedCount} gruplanmamış uygun sekme",
+  "grouped.windowSummary": "{groupCount} grup · {ungroupedCount} gruplanmamış uygun sekme",
   "grouped.noGroups": "Bu pencerede sekme grubu yok.",
   "grouped.groupTitleAria": "Grup başlığı",
   "grouped.reset": "Sıfırla",

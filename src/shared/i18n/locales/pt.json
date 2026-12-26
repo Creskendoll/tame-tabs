@@ -100,7 +100,7 @@
   "grouped.refresh": "Atualizar",
   "grouped.loading": "Carregando grupos da janela…",
   "grouped.noSnapshot": "Nenhum instantâneo da janela disponível.",
-  "grouped.windowSummary": "Janela {windowId} · {groupCount} grupos · {ungroupedCount} abas elegíveis não agrupadas",
+  "grouped.windowSummary": "{groupCount} grupos · {ungroupedCount} abas elegíveis não agrupadas",
   "grouped.noGroups": "Nenhum grupo de abas nesta janela.",
   "grouped.groupTitleAria": "Título do grupo",
   "grouped.reset": "Redefinir",

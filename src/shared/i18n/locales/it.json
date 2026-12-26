@@ -100,7 +100,7 @@
   "grouped.refresh": "Aggiorna",
   "grouped.loading": "Caricamento dei gruppi della finestra…",
   "grouped.noSnapshot": "Nessuna istantanea della finestra disponibile.",
-  "grouped.windowSummary": "Finestra {windowId} · {groupCount} gruppi · {ungroupedCount} schede idonee non raggruppate",
+  "grouped.windowSummary": "{groupCount} gruppi · {ungroupedCount} schede idonee non raggruppate",
   "grouped.noGroups": "Nessun gruppo di schede in questa finestra.",
   "grouped.groupTitleAria": "Titolo del gruppo",
   "grouped.reset": "Reimposta",

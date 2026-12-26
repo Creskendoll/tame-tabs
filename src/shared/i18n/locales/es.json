@@ -100,7 +100,7 @@
   "grouped.refresh": "Actualizar",
   "grouped.loading": "Cargando grupos de la ventana…",
   "grouped.noSnapshot": "No hay instantánea de la ventana disponible.",
-  "grouped.windowSummary": "Ventana {windowId} · {groupCount} grupos · {ungroupedCount} pestañas elegibles sin agrupar",
+  "grouped.windowSummary": "{groupCount} grupos · {ungroupedCount} pestañas elegibles sin agrupar",
   "grouped.noGroups": "No hay grupos de pestañas en esta ventana.",
   "grouped.groupTitleAria": "Título del grupo",
   "grouped.reset": "Restablecer",
