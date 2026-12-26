@@ -14,6 +14,7 @@ import {
   getWindowSnapshot,
   groupWindowNow,
   refreshManagedGroupTitles,
+  refreshWindowManagedTitlesLocked,
   resetAiProvider as resetExecutorAiProvider,
   resolveWindowId,
   setAiProvider as setExecutorAiProvider,
@@ -189,6 +190,12 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
             .filter((id): id is number => typeof id === 'number');
           if (ids.length > 0) await chrome.tabs.ungroup(toTabIds(ids));
           await removeManagedGroup(request.groupId);
+          if (current.strategy === 'subdirectory') {
+            const settings = await getSettings();
+            if (settings.enabled) {
+              await refreshWindowManagedTitlesLocked(current.windowId, settings);
+            }
+          }
           return { ok: true, data: null };
         });
       }

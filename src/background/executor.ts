@@ -4,12 +4,15 @@ import { assignGroupColor } from '../shared/colors';
 import { getLocalizedCategoryLabel, resolveLocale } from '../shared/i18n';
 import {
   applyTldDisambiguation,
-  capitalize,
   formatDomainLabel,
   formatGroupName,
   getTldCollidingDomains,
 } from '../shared/naming';
 import { findDomainOverrideRule, planGroups, planGroupsAsync } from '../shared/strategies';
+import {
+  resolveSubdirectoryPathSegments,
+  type SubdirectoryPathInput,
+} from '../shared/strategies/subdirectory';
 import type {
   ChromeGroupColor,
   ExtensionSettings,
@@ -287,6 +290,21 @@ async function applyPlanToWindow(
   }
 }
 
+function parseSubdirectoryGroupKey(groupKey: string): SubdirectoryPathInput {
+  const raw = groupKey.startsWith('subdir:') ? groupKey.slice('subdir:'.length) : groupKey;
+  const slash = raw.indexOf('/');
+  return {
+    domainKey: slash >= 0 ? raw.slice(0, slash) : raw,
+    pathSegments:
+      slash >= 0
+        ? raw
+            .slice(slash + 1)
+            .split('/')
+            .filter(Boolean)
+        : [],
+  };
+}
+
 function recomputeManagedTitles(
   records: ManagedGroupRecord[],
   liveTabs: chrome.tabs.Tab[],
@@ -299,14 +317,30 @@ function recomputeManagedTitles(
     membersByGroup.get(tab.groupId)?.push(tab);
   }
 
-  const prepared = records.map((record) => {
+  const prepared = records.map((record, index) => {
     const members = membersByGroup.get(record.groupId) ?? [];
     let parsed: ParsedTabUrl | null = null;
     for (const tab of members) {
       parsed = parseTabUrl(tab.url);
       if (parsed) break;
     }
-    return { record, count: members.length, parsed };
+    return { record, index, count: members.length, parsed };
+  });
+
+  const subdirectoryItems: SubdirectoryPathInput[] = [];
+  const subdirectoryRecordIndexes: number[] = [];
+  records.forEach((record, index) => {
+    if (record.strategy !== 'subdirectory') return;
+    subdirectoryItems.push(parseSubdirectoryGroupKey(record.groupKey));
+    subdirectoryRecordIndexes.push(index);
+  });
+  const resolvedPathSegments = resolveSubdirectoryPathSegments(
+    subdirectoryItems,
+    settings.naming.separator,
+  );
+  const pathSegmentByRecordIndex = new Map<number, string>();
+  subdirectoryRecordIndexes.forEach((recordIndex, pathIndex) => {
+    pathSegmentByRecordIndex.set(recordIndex, resolvedPathSegments[pathIndex] ?? '');
   });
 
   const collidingByStrategy = new Map<string, Set<string>>();
@@ -322,7 +356,7 @@ function recomputeManagedTitles(
 
   const locale = resolveLocale(settings.locale);
   const titles = new Map<number, string>();
-  for (const { record, count, parsed } of prepared) {
+  for (const { record, index, count, parsed } of prepared) {
     if (record.strategy === 'override' || record.strategy === 'category') {
       const categoryId = record.groupKey.startsWith('cat:')
         ? record.groupKey.slice(4)
@@ -351,15 +385,6 @@ function recomputeManagedTitles(
       template,
       colliding,
     );
-    const slash = record.groupKey.indexOf('/');
-    const lastSegment =
-      slash >= 0
-        ? record.groupKey
-            .slice(slash + 1)
-            .split('/')
-            .filter(Boolean)
-            .pop()
-        : undefined;
     titles.set(
       record.groupId,
       formatGroupName(
@@ -369,7 +394,7 @@ function recomputeManagedTitles(
           tld: parsed.publicSuffix,
           subdomain: parsed.subdomain,
           pathSegment:
-            record.strategy === 'subdirectory' && lastSegment ? capitalize(lastSegment) : '',
+            record.strategy === 'subdirectory' ? (pathSegmentByRecordIndex.get(index) ?? '') : '',
           category: '',
           count,
         },
@@ -380,37 +405,42 @@ function recomputeManagedTitles(
   return titles;
 }
 
+export async function refreshWindowManagedTitlesLocked(
+  windowId: number,
+  settings: ExtensionSettings,
+): Promise<void> {
+  const [liveGroups, liveTabs] = await Promise.all([
+    chrome.tabGroups.query({ windowId }),
+    chrome.tabs.query({ windowId }),
+  ]);
+  const liveIds = new Set(liveGroupIds(liveGroups));
+  const liveById = new Map(liveGroups.map((group) => [group.id, group]));
+  const reconciled = await reconcileManagedGroups(windowId, [...liveIds]);
+  const managedInWindow = Object.values(reconciled).filter(
+    (record) => record.windowId === windowId && liveIds.has(record.groupId),
+  );
+  if (managedInWindow.length === 0) return;
+  const titles = recomputeManagedTitles(managedInWindow, liveTabs, settings);
+  for (const record of managedInWindow) {
+    const title = titles.get(record.groupId);
+    if (title === undefined) continue;
+    if (record.defaultTitle !== title) {
+      await updateManagedGroup(record.groupId, { defaultTitle: title });
+    }
+    if (record.customTitle) continue;
+    if (title !== (liveById.get(record.groupId)?.title ?? '')) {
+      await chrome.tabGroups.update(record.groupId, { title });
+    }
+  }
+}
+
 export async function refreshManagedGroupTitles(settings: ExtensionSettings): Promise<void> {
   if (!settings.enabled) return;
   const records = await getManagedGroups();
   const windowIds = [...new Set(Object.values(records).map((record) => record.windowId))];
   await Promise.all(
     windowIds.map((windowId) =>
-      withWindowLock(windowId, async () => {
-        const [liveGroups, liveTabs] = await Promise.all([
-          chrome.tabGroups.query({ windowId }),
-          chrome.tabs.query({ windowId }),
-        ]);
-        const liveIds = new Set(liveGroupIds(liveGroups));
-        const liveById = new Map(liveGroups.map((group) => [group.id, group]));
-        const reconciled = await reconcileManagedGroups(windowId, [...liveIds]);
-        const managedInWindow = Object.values(reconciled).filter(
-          (record) => record.windowId === windowId && liveIds.has(record.groupId),
-        );
-        if (managedInWindow.length === 0) return;
-        const titles = recomputeManagedTitles(managedInWindow, liveTabs, settings);
-        for (const record of managedInWindow) {
-          const title = titles.get(record.groupId);
-          if (title === undefined) continue;
-          if (record.defaultTitle !== title) {
-            await updateManagedGroup(record.groupId, { defaultTitle: title });
-          }
-          if (record.customTitle) continue;
-          if (title !== (liveById.get(record.groupId)?.title ?? '')) {
-            await chrome.tabGroups.update(record.groupId, { title });
-          }
-        }
-      }),
+      withWindowLock(windowId, () => refreshWindowManagedTitlesLocked(windowId, settings)),
     ),
   );
 }
@@ -456,6 +486,7 @@ export async function dissolveSmallManagedGroups(
   const liveIds = new Set(liveGroupIds(liveGroups));
   const managed = await reconcileManagedGroups(windowId, [...liveIds]);
   const only = onlyGroupIds ? new Set(onlyGroupIds) : null;
+  let removedSubdirectory = false;
 
   for (const record of Object.values(managed)) {
     if (record.windowId !== windowId) continue;
@@ -465,13 +496,20 @@ export async function dissolveSmallManagedGroups(
       .map((tab) => tab.id!);
     if (memberIds.length === 0) {
       await removeManagedGroup(record.groupId);
+      if (record.strategy === 'subdirectory') removedSubdirectory = true;
       continue;
     }
     if (memberIds.length < minTabsPerGroup) {
       await chrome.tabs.ungroup(asTabIds(memberIds));
       await removeManagedGroup(record.groupId);
+      if (record.strategy === 'subdirectory') removedSubdirectory = true;
     }
   }
+
+  if (!removedSubdirectory) return;
+  const settings = await getSettings();
+  if (!settings.enabled) return;
+  await refreshWindowManagedTitlesLocked(windowId, settings);
 }
 
 export function handleTabNavigation(windowId: number, tabId: number): Promise<void> {
@@ -602,7 +640,15 @@ export function handleTabDetached(oldWindowId: number): Promise<void> {
 }
 
 export function handleGroupRemoved(group: chrome.tabGroups.TabGroup): Promise<void> {
-  return withWindowLock(group.windowId, () => removeManagedGroup(group.id));
+  return withWindowLock(group.windowId, async () => {
+    const records = await getManagedGroups();
+    const removed = records[String(group.id)];
+    await removeManagedGroup(group.id);
+    if (removed?.strategy !== 'subdirectory') return;
+    const settings = await getSettings();
+    if (!settings.enabled) return;
+    await refreshWindowManagedTitlesLocked(group.windowId, settings);
+  });
 }
 
 export async function getWindowSnapshot(windowId: number): Promise<WindowGroupSnapshot> {
