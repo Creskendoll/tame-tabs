@@ -11,10 +11,10 @@ A lightweight Chrome extension that keeps your tabs in order by turning related 
 ## Features
 
 - **Three grouping strategies**:
-  - **Subdirectory** — group tabs by the deepest shared path segment on a site (e.g. `Example • Docs`).
+  - **Subdirectory** — group tabs by the deepest shared path segment on a site (e.g. `YouTube • Watch`), automatically adding differing ancestor segments when sibling groups share the same leaf segment (e.g. `Github • Notefy • Pull` and `Github • Tidy-tabs • Pull`).
   - **Base Domain** — group tabs that share the same registrable domain.
   - **Site Category** — group tabs into 12 built-in categories using your domain rules and URL/title keywords, with optional Chrome Built-in Local AI for unmatched sites.
-- **Popup quick controls**: toggle the extension and auto-grouping, group tabs now, switch strategies with an inline 3-button selector, and see your keyboard shortcuts at a glance.
+- **Popup quick controls**: toggle the extension and auto-grouping, switch strategies with an inline 3-button selector (re-groups immediately when auto-grouping is on), and trigger **Group Tabs Now** on demand.
 - **Options page**: sticky header navigation with strategy-scoped sections — only the settings relevant to the active strategy are shown.
 - **Tokenized naming templates**: customize titles with `{domain}`, `{tld}`, `{subdomain}`, `{pathSegment}`, `{category}`, `{count}`, and `{sep}`, plus live previews, automatic TLD disambiguation for colliding domains, and instant managed-group title refresh on edit.
 - **Domain overrides & custom categories**: map any domain to a category (applies across every strategy), add your own color-coded categories, customize built-in category colors, and cascade-delete safely.
@@ -45,7 +45,7 @@ Requirements: a Chromium-based browser with Manifest V3 support (Chrome 120+ rec
 | Group tabs in the current window now | `Alt+Shift+G` |
 | Toggle automatic tab grouping | `Alt+Shift+A` |
 
-Current shortcuts are also displayed in the popup. Change them at any time from **Options → Preferences → Configure in Chrome**, which opens `chrome://extensions/shortcuts`.
+View or change shortcuts at any time from **Options → Preferences → Configure in Chrome**, which opens `chrome://extensions/shortcuts`.
 
 ## Screenshots
 
