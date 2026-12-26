@@ -39,7 +39,61 @@ interface PendingGroup {
   domainLabel: string;
   tld: string;
   subdomain: string;
-  pathSegment: string;
+  domainKey: string;
+  pathSegments: string[];
+}
+
+export interface SubdirectoryPathInput {
+  domainKey: string;
+  /** Lowercased non-empty path segments; [] for root groups. */
+  pathSegments: string[];
+}
+
+export function resolveSubdirectoryPathSegments(
+  items: SubdirectoryPathInput[],
+  separator: string,
+): string[] {
+  const result = items.map(() => '');
+  const buckets = new Map<string, number[]>();
+
+  items.forEach((item, index) => {
+    if (item.pathSegments.length === 0) return;
+    const lastSegment = item.pathSegments[item.pathSegments.length - 1]!;
+    const bucketKey = `${item.domainKey}\u0000${lastSegment}`;
+    const bucket = buckets.get(bucketKey);
+    if (bucket) bucket.push(index);
+    else buckets.set(bucketKey, [index]);
+  });
+
+  for (const indices of buckets.values()) {
+    if (indices.length === 1) {
+      const pathSegments = items[indices[0]!]!.pathSegments;
+      result[indices[0]!] = capitalize(pathSegments[pathSegments.length - 1]!);
+      continue;
+    }
+
+    const lastSegment = items[indices[0]!]!.pathSegments.at(-1)!;
+    const ancestors = indices.map((index) => items[index]!.pathSegments.slice(0, -1));
+    const maxAncestorLen = Math.max(...ancestors.map((ancestor) => ancestor.length));
+    const keptDepths: number[] = [];
+    for (let depth = 0; depth < maxAncestorLen; depth += 1) {
+      const values = new Set(ancestors.map((ancestor) => ancestor[depth] ?? ''));
+      if (values.size > 1) keptDepths.push(depth);
+    }
+
+    indices.forEach((itemIndex, bucketIndex) => {
+      const ancestor = ancestors[bucketIndex]!;
+      const segments = [
+        ...keptDepths
+          .map((depth) => ancestor[depth])
+          .filter((segment): segment is string => Boolean(segment)),
+        lastSegment,
+      ];
+      result[itemIndex] = segments.map((segment) => capitalize(segment)).join(separator);
+    });
+  }
+
+  return result;
 }
 
 function createNode(segment: string, depth: number): PathTrieNode {
@@ -110,7 +164,8 @@ export function planSubdirectoryGroups(
           domainLabel,
           tld,
           subdomain,
-          pathSegment: capitalize(node.segment),
+          domainKey: bucket.domainKey,
+          pathSegments,
         });
         return [];
       }
@@ -128,7 +183,8 @@ export function planSubdirectoryGroups(
         domainLabel,
         tld,
         subdomain,
-        pathSegment: '',
+        domainKey: bucket.domainKey,
+        pathSegments: [],
       });
     }
   }
@@ -138,16 +194,21 @@ export function planSubdirectoryGroups(
   const collidingDomains = getTldCollidingDomains(
     pending.map((item) => ({ domain: item.domainLabel, tld: item.tld })),
   );
+  const resolvedPathSegments = resolveSubdirectoryPathSegments(
+    pending.map((item) => ({ domainKey: item.domainKey, pathSegments: item.pathSegments })),
+    separator,
+  );
 
-  const groups: PlannedGroup[] = pending.map((item) => {
+  const groups: PlannedGroup[] = pending.map((item, index) => {
     const domain = applyTldDisambiguation(item.domainLabel, item.tld, template, collidingDomains);
+    const pathSegment = resolvedPathSegments[index] ?? '';
     const title = formatGroupName(
       template,
       {
         domain,
         tld: item.tld,
         subdomain: item.subdomain,
-        pathSegment: item.pathSegment,
+        pathSegment,
         category: '',
         count: item.tabIds.length,
       },
@@ -160,7 +221,7 @@ export function planSubdirectoryGroups(
       domain: item.domainLabel,
       tld: item.tld,
       subdomain: item.subdomain,
-      pathSegment: item.pathSegment,
+      pathSegment,
     };
   });
 
