@@ -52,10 +52,21 @@ describe('CP2 popup UI', () => {
     expect(html).not.toContain('badge');
   });
 
-  it('omits the Current window summary and renders keyboard shortcuts safely', () => {
+  it('omits the Current window summary and keyboard shortcuts section', () => {
     const html = renderPopup();
     expect(html).not.toContain('Current window');
-    expect(html).toContain('Keyboard Shortcuts');
+    expect(html).not.toContain('Keyboard Shortcuts');
+    expect(html).not.toContain('preferences.shortcuts');
+  });
+
+  it('orders strategy selector, Group Tabs Now, and Advanced Settings', () => {
+    const html = renderPopup();
+    const strategyIndex = html.indexOf('Subdirectory');
+    const groupNowIndex = html.indexOf('Group Tabs Now');
+    const advancedIndex = html.indexOf('Advanced Settings');
+    expect(strategyIndex).toBeGreaterThanOrEqual(0);
+    expect(groupNowIndex).toBeGreaterThan(strategyIndex);
+    expect(advancedIndex).toBeGreaterThan(groupNowIndex);
   });
 
   it('keeps strategy selector and Advanced Settings enabled when master is off', () => {

@@ -12,6 +12,7 @@ import {
   dissolveSmallManagedGroups,
   getAiProvider,
   getWindowSnapshot,
+  groupAllWindowsNow,
   groupWindowNow,
   refreshManagedGroupTitles,
   refreshWindowManagedTitlesLocked,
@@ -95,8 +96,17 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
             },
           };
         }
+        const previous = await getSettings();
         try {
           const settings = await updateSettings(patch);
+          if (
+            patch.strategy !== undefined &&
+            patch.strategy !== previous.strategy &&
+            settings.enabled &&
+            settings.autoGrouping
+          ) {
+            await groupAllWindowsNow();
+          }
           if (patch.naming !== undefined || patch.locale !== undefined) {
             await refreshManagedGroupTitles(settings);
           }

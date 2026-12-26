@@ -445,6 +445,18 @@ export async function refreshManagedGroupTitles(settings: ExtensionSettings): Pr
   );
 }
 
+export async function groupAllWindowsNow(): Promise<void> {
+  let windowIds: number[];
+  if (typeof chrome.windows?.getAll === 'function') {
+    const windows = await chrome.windows.getAll({ windowTypes: ['normal'] });
+    windowIds = windows.map((item) => item.id).filter((id): id is number => typeof id === 'number');
+  } else {
+    const windowId = await resolveWindowId();
+    windowIds = windowId === null ? [] : [windowId];
+  }
+  for (const windowId of windowIds) await groupWindowNow(windowId);
+}
+
 export async function groupWindowNow(
   windowId: number,
 ): Promise<BackgroundResponse<GroupNowResult>> {

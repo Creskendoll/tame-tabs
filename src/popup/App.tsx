@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { GroupNowResult, ShortcutInfo } from '../shared/messages';
+import type { GroupNowResult } from '../shared/messages';
 import type { GroupingStrategy } from '../shared/types';
 import { useI18n } from '../ui/useI18n';
 import { sendBackgroundRequest, useSettings } from '../ui/useSettings';
@@ -22,22 +22,8 @@ export default function App() {
   const { settings, loading, error: settingsError, updateSettings } = useSettings();
   const { t } = useI18n();
   useTheme(settings.theme);
-  const [shortcuts, setShortcuts] = useState<ShortcutInfo[]>([]);
-  const [shortcutsLoading, setShortcutsLoading] = useState(true);
   const [grouping, setGrouping] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void sendBackgroundRequest<ShortcutInfo[]>({ type: 'GET_SHORTCUTS' }).then((response) => {
-      if (!active) return;
-      if (response.ok) setShortcuts(response.data);
-      setShortcutsLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!feedback) return;
@@ -67,14 +53,7 @@ export default function App() {
     }
   }
 
-  function shortcutLabel(shortcut: ShortcutInfo): string {
-    const key = `shortcuts.${shortcut.name}`;
-    const translated = t(key);
-    return translated === key ? shortcut.description || shortcut.name : translated;
-  }
-
   const displayedError = feedback?.kind === 'error' ? feedback.message : settingsError;
-  const visibleShortcuts = shortcuts.filter((shortcut) => !shortcut.name.startsWith('_'));
 
   if (loading) {
     return (
@@ -129,15 +108,6 @@ export default function App() {
               />
             </label>
           </div>
-
-          <button
-            type="button"
-            className="btn btn-primary btn-sm mt-1 w-full"
-            disabled={!settings.enabled || grouping}
-            onClick={() => void handleGroupNow()}
-          >
-            {grouping ? t('popup.grouping') : t('popup.groupTabsNow')}
-          </button>
         </div>
       </div>
 
@@ -163,26 +133,6 @@ export default function App() {
         </div>
       </div>
 
-      <div className="rounded-box border border-base-300 px-3 py-2 text-sm">
-        <h2 className="text-xs font-medium opacity-70">{t('preferences.shortcuts')}</h2>
-        {shortcutsLoading ? (
-          <p className="mt-1 text-xs opacity-70">{t('preferences.shortcutsLoading')}</p>
-        ) : visibleShortcuts.length === 0 ? (
-          <p className="mt-1 text-xs opacity-70">{t('preferences.notAssigned')}</p>
-        ) : (
-          <ul className="mt-1 space-y-1 text-xs">
-            {visibleShortcuts.map((shortcut) => (
-              <li key={shortcut.name} className="flex items-center justify-between gap-2">
-                <span>{shortcutLabel(shortcut)}</span>
-                <kbd className="kbd kbd-xs shrink-0">
-                  {shortcut.shortcut || t('preferences.notAssigned')}
-                </kbd>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
       {displayedError ? (
         <div className="alert alert-error py-2 text-xs" role="alert">
           {displayedError}
@@ -194,6 +144,15 @@ export default function App() {
           {feedback.message}
         </div>
       ) : null}
+
+      <button
+        type="button"
+        className="btn btn-primary btn-sm w-full"
+        disabled={!settings.enabled || grouping}
+        onClick={() => void handleGroupNow()}
+      >
+        {grouping ? t('popup.grouping') : t('popup.groupTabsNow')}
+      </button>
 
       <button type="button" className="btn btn-ghost btn-sm w-full" onClick={openOptions}>
         {t('popup.advancedSettings')}

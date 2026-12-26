@@ -233,7 +233,12 @@ function createHarness(settingsOverrides: Partial<ExtensionSettings> = {}) {
       onCommand: { addListener: (fn: Listener) => listeners.command.push(fn) },
     },
     runtime: { onMessage: { addListener: (fn: Listener) => listeners.message.push(fn) } },
-    windows: { getLastFocused: vi.fn<() => Promise<{ id: number }>>(async () => ({ id: 1 })) },
+    windows: {
+      getLastFocused: vi.fn<() => Promise<{ id: number }>>(async () => ({ id: 1 })),
+      getAll: vi.fn<(options: { windowTypes?: string[] }) => Promise<Array<{ id: number }>>>(
+        async () => [{ id: 1 }],
+      ),
+    },
   };
 
   async function flush() {
@@ -710,6 +715,68 @@ describe('message router', () => {
       ok: true,
       data: { autoGrouping: true, minTabsPerGroup: 3 },
     });
+    expect(h.getGroups()).toHaveLength(0);
+  });
+
+  it('re-groups open windows immediately when strategy changes and auto-grouping is enabled', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: true, minTabsPerGroup: 2 });
+    const a = h.addTab({ url: 'https://github.com/org/repo' });
+    const b = h.addTab({ url: 'https://github.com/org/other' });
+    expect(h.getGroups()).toHaveLength(0);
+
+    const updated = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { strategy: 'subdirectory' },
+    });
+    expect(updated.ok).toBe(true);
+    expect(h.chrome.windows.getAll).toHaveBeenCalledWith({ windowTypes: ['normal'] });
+    expect(h.getGroups()).toHaveLength(1);
+    expect([h.getTab(a.id).groupId, h.getTab(b.id).groupId]).toEqual([
+      h.getGroups()[0]!.id,
+      h.getGroups()[0]!.id,
+    ]);
+    expect(Object.values(h.managedRecords())[0]).toMatchObject({ strategy: 'subdirectory' });
+  });
+
+  it('does not re-group on strategy change when auto-grouping or the extension is disabled', async () => {
+    const autoOff = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: false,
+      minTabsPerGroup: 2,
+    });
+    autoOff.addTab({ url: 'https://github.com/org/repo' });
+    autoOff.addTab({ url: 'https://github.com/org/other' });
+    const autoOffUpdate = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { strategy: 'subdirectory' },
+    });
+    expect(autoOffUpdate.ok).toBe(true);
+    expect(autoOff.getGroups()).toHaveLength(0);
+
+    const disabled = setup({
+      strategy: 'domain',
+      enabled: false,
+      autoGrouping: true,
+      minTabsPerGroup: 2,
+    });
+    disabled.addTab({ url: 'https://github.com/org/repo' });
+    disabled.addTab({ url: 'https://github.com/org/other' });
+    const disabledUpdate = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { strategy: 'subdirectory' },
+    });
+    expect(disabledUpdate.ok).toBe(true);
+    expect(disabled.getGroups()).toHaveLength(0);
+  });
+
+  it('does not re-group when the strategy is unchanged', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: true, minTabsPerGroup: 2 });
+    h.addTab({ url: 'https://example.com/a' });
+    h.addTab({ url: 'https://example.com/b' });
+
+    const updated = await handleMessage({ type: 'UPDATE_SETTINGS', patch: { strategy: 'domain' } });
+    expect(updated.ok).toBe(true);
     expect(h.getGroups()).toHaveLength(0);
   });
 

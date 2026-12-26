@@ -2,7 +2,7 @@ import { chromium, expect, test, type BrowserContext, type Page } from '@playwri
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import type { ShortcutInfo, WindowGroupSnapshot } from '../../src/shared/messages';
+import type { WindowGroupSnapshot } from '../../src/shared/messages';
 import type { ExtensionSettings } from '../../src/shared/types';
 
 const DIST_PATH = resolve(process.cwd(), 'dist');
@@ -90,11 +90,19 @@ test('popup renders and quick controls work', async () => {
 
   await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
   await expect(page.getByText('Current window', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Keyboard Shortcuts', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Group Tabs Now' })).toBeEnabled();
 
   const subdirectoryButton = page.getByRole('button', { name: 'Subdirectory', exact: true });
   const domainButton = page.getByRole('button', { name: 'Base Domain', exact: true });
   const categoryButton = page.getByRole('button', { name: 'Site Category', exact: true });
+  const buttonLabels = await page.getByRole('button').allTextContents();
+  expect(buttonLabels.indexOf('Group Tabs Now')).toBeGreaterThan(
+    buttonLabels.indexOf('Subdirectory'),
+  );
+  expect(buttonLabels.indexOf('Advanced Settings')).toBeGreaterThan(
+    buttonLabels.indexOf('Group Tabs Now'),
+  );
 
   await expect(subdirectoryButton).toHaveAttribute('aria-pressed', 'true');
   await domainButton.click();
@@ -106,21 +114,6 @@ test('popup renders and quick controls work', async () => {
   await subdirectoryButton.click();
   await expect(subdirectoryButton).toHaveAttribute('aria-pressed', 'true');
   await expect(categoryButton).toHaveAttribute('aria-pressed', 'false');
-
-  const shortcutsResponse = await sendMessage<ShortcutInfo[]>(page, { type: 'GET_SHORTCUTS' });
-  expect(shortcutsResponse.ok).toBe(true);
-  const shortcuts = shortcutsResponse.data ?? [];
-  const visibleShortcuts = shortcuts.filter((shortcut) => !shortcut.name.startsWith('_'));
-  const internalShortcuts = shortcuts.filter((shortcut) => shortcut.name.startsWith('_'));
-  expect(visibleShortcuts.length).toBeGreaterThan(0);
-
-  const shortcutsSection = page.getByRole('heading', { name: 'Keyboard Shortcuts' }).locator('..');
-  await expect(shortcutsSection.locator('li')).toHaveCount(visibleShortcuts.length);
-  await expect(page.getByText('Group tabs in the current window now')).toBeVisible();
-  await expect(page.getByText('Toggle automatic tab grouping')).toBeVisible();
-  for (const shortcut of internalShortcuts) {
-    await expect(shortcutsSection).not.toContainText(shortcut.name);
-  }
 
   const masterToggle = page.getByLabel('Master enabled');
   await expect(masterToggle).toBeChecked();
