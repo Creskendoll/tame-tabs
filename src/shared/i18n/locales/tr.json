@@ -166,6 +166,7 @@
   "popup.currentWindow": "Geçerli pencere",
   "popup.groupedSummary": "{grouped} gruplandı · {ungrouped} gruplanmadı",
   "popup.groupedToast": "{tabs} sekme {groups} grup içinde gruplandı.",
+  "popup.nothingToGroup": "Gruplanacak sekme yok.",
   "popup.advancedSettings": "Gelişmiş Ayarlar",
   "categories.productivity": "Verimlilik",
   "categories.development": "Geliştirme",

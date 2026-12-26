@@ -166,6 +166,7 @@
   "popup.currentWindow": "Aktuelles Fenster",
   "popup.groupedSummary": "{grouped} gruppiert · {ungrouped} nicht gruppiert",
   "popup.groupedToast": "{tabs} Tabs in {groups} Gruppen gruppiert.",
+  "popup.nothingToGroup": "Nichts zu gruppieren.",
   "popup.advancedSettings": "Erweiterte Einstellungen",
   "categories.productivity": "Produktivität",
   "categories.development": "Entwicklung",

@@ -166,6 +166,7 @@
   "popup.currentWindow": "Finestra corrente",
   "popup.groupedSummary": "{grouped} raggruppate · {ungrouped} non raggruppate",
   "popup.groupedToast": "{tabs} schede raggruppate in {groups} gruppi.",
+  "popup.nothingToGroup": "Niente da raggruppare.",
   "popup.advancedSettings": "Impostazioni avanzate",
   "categories.productivity": "Produttività",
   "categories.development": "Sviluppo",

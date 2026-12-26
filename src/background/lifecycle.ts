@@ -1,4 +1,5 @@
 import {
+  groupAllWindowsNow,
   groupWindowNow,
   handleGroupRemoved,
   handleTabDetached,
@@ -23,7 +24,9 @@ export async function handleCommand(command: string): Promise<void> {
   if (command === 'toggle-auto-grouping') {
     const settings = await getSettings();
     if (!settings.enabled) return;
-    await updateSettings({ autoGrouping: !settings.autoGrouping });
+    const nextAutoGrouping = !settings.autoGrouping;
+    await updateSettings({ autoGrouping: nextAutoGrouping });
+    if (nextAutoGrouping) await groupAllWindowsNow();
   }
 }
 

@@ -99,9 +99,11 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
         const previous = await getSettings();
         try {
           const settings = await updateSettings(patch);
+          const strategyChanged =
+            patch.strategy !== undefined && patch.strategy !== previous.strategy;
+          const autoGroupingEnabled = patch.autoGrouping === true && !previous.autoGrouping;
           if (
-            patch.strategy !== undefined &&
-            patch.strategy !== previous.strategy &&
+            (strategyChanged || autoGroupingEnabled) &&
             settings.enabled &&
             settings.autoGrouping
           ) {

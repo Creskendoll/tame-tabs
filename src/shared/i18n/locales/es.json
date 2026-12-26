@@ -166,6 +166,7 @@
   "popup.currentWindow": "Ventana actual",
   "popup.groupedSummary": "{grouped} agrupadas · {ungrouped} sin agrupar",
   "popup.groupedToast": "{tabs} pestañas agrupadas en {groups} grupos.",
+  "popup.nothingToGroup": "Nada que agrupar.",
   "popup.advancedSettings": "Configuración avanzada",
   "categories.productivity": "Productividad",
   "categories.development": "Desarrollo",

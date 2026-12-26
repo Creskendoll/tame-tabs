@@ -668,7 +668,7 @@ describe('grouping executor and lifecycle', () => {
     ).toEqual([first.id, second.id, third.id].sort());
   });
 
-  it('handles shortcut commands without reorganizing existing tabs', async () => {
+  it('handles shortcut commands (toggling auto-grouping ON groups tabs; OFF keeps existing groups)', async () => {
     const h = setup({ strategy: 'domain', enabled: true, autoGrouping: false, minTabsPerGroup: 2 });
     h.addTab({ url: 'https://example.com/a' });
     h.addTab({ url: 'https://example.com/b' });
@@ -676,15 +676,17 @@ describe('grouping executor and lifecycle', () => {
     await h.emitCommand('toggle-auto-grouping');
     let settings = await handleMessage({ type: 'GET_SETTINGS' });
     expect(settings).toMatchObject({ ok: true, data: { autoGrouping: true } });
-    expect(h.getGroups()).toHaveLength(0);
-
-    await h.emitCommand('group-tabs-now');
     expect(h.getGroups()).toHaveLength(1);
 
     await h.emitCommand('toggle-auto-grouping');
     settings = await handleMessage({ type: 'GET_SETTINGS' });
     expect(settings).toMatchObject({ ok: true, data: { autoGrouping: false } });
     expect(h.getGroups()).toHaveLength(1);
+
+    h.addTab({ url: 'https://other.org/1' });
+    h.addTab({ url: 'https://other.org/2' });
+    await h.emitCommand('group-tabs-now');
+    expect(h.getGroups()).toHaveLength(2);
   });
 });
 
@@ -778,6 +780,35 @@ describe('message router', () => {
     const updated = await handleMessage({ type: 'UPDATE_SETTINGS', patch: { strategy: 'domain' } });
     expect(updated.ok).toBe(true);
     expect(h.getGroups()).toHaveLength(0);
+  });
+
+  it('groups open windows immediately when auto-grouping is turned on via settings or shortcut', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: false, minTabsPerGroup: 2 });
+    const a = h.addTab({ url: 'https://example.com/a' });
+    const b = h.addTab({ url: 'https://example.com/b' });
+    expect(h.getGroups()).toHaveLength(0);
+
+    const updated = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { autoGrouping: true },
+    });
+    expect(updated.ok).toBe(true);
+    expect(h.getGroups()).toHaveLength(1);
+    expect([h.getTab(a.id).groupId, h.getTab(b.id).groupId]).toEqual([
+      h.getGroups()[0]!.id,
+      h.getGroups()[0]!.id,
+    ]);
+
+    const h2 = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: false,
+      minTabsPerGroup: 2,
+    });
+    h2.addTab({ url: 'https://example.com/a' });
+    h2.addTab({ url: 'https://example.com/b' });
+    await h2.emitCommand('toggle-auto-grouping');
+    expect(h2.getGroups()).toHaveLength(1);
   });
 
   it('handles GROUP_NOW, GET_WINDOW_SNAPSHOT, and GET_SHORTCUTS through the runtime listener', async () => {

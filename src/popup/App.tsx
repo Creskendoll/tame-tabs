@@ -14,7 +14,7 @@ const STRATEGY_KEYS: Record<GroupingStrategy, string> = {
 };
 
 interface Feedback {
-  kind: 'success' | 'error';
+  kind: 'success' | 'info' | 'error';
   message: string;
 }
 
@@ -37,10 +37,14 @@ export default function App() {
     const response = await sendBackgroundRequest<GroupNowResult>({ type: 'GROUP_NOW' });
     if (response.ok) {
       const { groupCount, groupedTabCount } = response.data;
-      setFeedback({
-        kind: 'success',
-        message: t('popup.groupedToast', { tabs: groupedTabCount, groups: groupCount }),
-      });
+      if (groupedTabCount === 0 || groupCount === 0) {
+        setFeedback({ kind: 'info', message: t('popup.nothingToGroup') });
+      } else {
+        setFeedback({
+          kind: 'success',
+          message: t('popup.groupedToast', { tabs: groupedTabCount, groups: groupCount }),
+        });
+      }
     } else {
       setFeedback({ kind: 'error', message: response.error.message });
     }
@@ -169,8 +173,11 @@ export default function App() {
         </div>
       ) : null}
 
-      {feedback?.kind === 'success' ? (
-        <div className="alert alert-success py-2 text-xs" role="status">
+      {feedback?.kind === 'success' || feedback?.kind === 'info' ? (
+        <div
+          className={`alert ${feedback.kind === 'info' ? 'alert-info' : 'alert-success'} py-2 text-xs`}
+          role="status"
+        >
           {feedback.message}
         </div>
       ) : null}

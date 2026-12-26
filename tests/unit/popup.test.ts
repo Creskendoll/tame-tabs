@@ -10,7 +10,7 @@ const mockSettings = vi.hoisted(() => ({
 }));
 
 const reactState = vi.hoisted(() => ({
-  feedbackOverride: null as { kind: 'success'; message: string } | null,
+  feedbackOverride: null as { kind: 'success' | 'info'; message: string } | null,
 }));
 
 vi.mock('react', async (importOriginal) => {
@@ -102,6 +102,18 @@ describe('CP2 popup UI', () => {
     const successIndex = html.indexOf('Grouped 5 tabs into 2 groups.');
     expect(groupNowIndex).toBeGreaterThan(-1);
     expect(successIndex).toBeGreaterThan(groupNowIndex);
+    expect(html).toContain('alert-success');
+  });
+
+  it('renders info feedback with alert-info when nothing was grouped', () => {
+    reactState.feedbackOverride = { kind: 'info', message: 'Nothing to group.' };
+    const html = renderPopup();
+    const groupNowIndex = html.indexOf('Group Tabs Now');
+    const infoIndex = html.indexOf('Nothing to group.');
+    expect(groupNowIndex).toBeGreaterThan(-1);
+    expect(infoIndex).toBeGreaterThan(groupNowIndex);
+    expect(html).toContain('alert-info');
+    expect(html).not.toContain('alert-success');
   });
 
   it('renders error feedback after Group Tabs Now', () => {
