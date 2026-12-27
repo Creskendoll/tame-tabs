@@ -168,7 +168,7 @@ export default function App() {
               <button
                 key={strategy}
                 type="button"
-                className={`btn btn-xs join-item flex-1 cursor-pointer ${
+                className={`btn btn-xs join-item h-auto min-h-6 flex-1 cursor-pointer whitespace-normal break-words px-1 py-1 leading-tight text-balance ${
                   active ? 'btn-primary' : 'btn-ghost'
                 }`}
                 aria-pressed={active}

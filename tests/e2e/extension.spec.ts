@@ -39,6 +39,48 @@ async function expectComfortaaLoaded(page: Page): Promise<void> {
   expect(loaded).toBe(true);
 }
 
+async function expectStrategyButtonsContained(page: Page): Promise<void> {
+  const group = page.locator('[role="group"]').first();
+  const layout = await group.evaluate((element) => {
+    const groupRect = element.getBoundingClientRect();
+    const buttons = [...element.querySelectorAll('button')];
+    return {
+      count: buttons.length,
+      documentOverflowX:
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      groupScrollOverflowX: element.scrollWidth - element.clientWidth,
+      buttons: buttons.map((button) => {
+        const rect = button.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const textRect = range.getBoundingClientRect();
+        return {
+          label: (button.textContent ?? '').trim(),
+          horizontalOverflow: button.scrollWidth - button.clientWidth,
+          verticalOverflow: button.scrollHeight - button.clientHeight,
+          outsideGroupX: rect.left < groupRect.left - 1 || rect.right > groupRect.right + 1,
+          outsideGroupY: rect.top < groupRect.top - 1 || rect.bottom > groupRect.bottom + 1,
+          textOutsideButton:
+            textRect.left < rect.left - 1 ||
+            textRect.right > rect.right + 1 ||
+            textRect.top < rect.top - 1 ||
+            textRect.bottom > rect.bottom + 1,
+        };
+      }),
+    };
+  });
+  expect(layout.count).toBe(3);
+  expect(layout.documentOverflowX).toBeLessThanOrEqual(0);
+  expect(layout.groupScrollOverflowX).toBeLessThanOrEqual(1);
+  for (const button of layout.buttons) {
+    expect(button.horizontalOverflow, `${button.label} horizontal overflow`).toBeLessThanOrEqual(1);
+    expect(button.verticalOverflow, `${button.label} vertical overflow`).toBeLessThanOrEqual(1);
+    expect(button.outsideGroupX, `${button.label} outside group horizontally`).toBe(false);
+    expect(button.outsideGroupY, `${button.label} outside group vertically`).toBe(false);
+    expect(button.textOutsideButton, `${button.label} text outside button`).toBe(false);
+  }
+}
+
 async function sendMessage<T>(page: Page, request: unknown): Promise<BackgroundResponseShape<T>> {
   return page.evaluate(async (payload) => {
     const api = (globalThis as unknown as { chrome: typeof chrome }).chrome;
@@ -155,23 +197,8 @@ test('popup renders and quick controls work', async () => {
   await expect(settingsButton.locator('svg[aria-hidden="true"]')).toHaveCount(1);
 
   const strategyGroup = page.getByRole('group', { name: 'Grouping strategy' });
-  const layout = await strategyGroup.evaluate((group) => {
-    const groupRect = group.getBoundingClientRect();
-    const buttons = [...group.querySelectorAll('button')];
-    return {
-      documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      groupScrollOverflow: group.scrollWidth - group.clientWidth,
-      buttonsOutside: buttons.some((button) => {
-        const rect = button.getBoundingClientRect();
-        return rect.left < groupRect.left - 1 || rect.right > groupRect.right + 1;
-      }),
-      buttonContentsOverflow: buttons.some((button) => button.scrollWidth > button.clientWidth + 1),
-    };
-  });
-  expect(layout.documentOverflow).toBeLessThanOrEqual(0);
-  expect(layout.groupScrollOverflow).toBeLessThanOrEqual(1);
-  expect(layout.buttonsOutside).toBe(false);
-  expect(layout.buttonContentsOverflow).toBe(false);
+  await expect(strategyGroup.locator('button')).toHaveCount(3);
+  await expectStrategyButtonsContained(page);
 
   await expect(subdirectoryButton).toHaveAttribute('aria-pressed', 'true');
   await domainButton.click();
@@ -252,6 +279,25 @@ test('popup renders and quick controls work', async () => {
     ),
   ).toBe(true);
   await expect(header.getByRole('button', { name: 'Advanced Settings' })).toBeEnabled();
+  await page.close();
+});
+
+test('popup strategy selector stays contained in every locale', async () => {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 340, height: 640 });
+  await page.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+
+  for (const locale of ['en-US', 'de', 'fr', 'tr', 'it', 'es', 'pt']) {
+    await sendMessage(page, { type: 'UPDATE_SETTINGS', patch: { locale } });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+    await expect(page.locator('[role="group"] button')).toHaveCount(3);
+    await expectComfortaaLoaded(page);
+    await expectStrategyButtonsContained(page);
+  }
+
+  await sendMessage(page, { type: 'UPDATE_SETTINGS', patch: { locale: 'en-US' } });
   await page.close();
 });
 
