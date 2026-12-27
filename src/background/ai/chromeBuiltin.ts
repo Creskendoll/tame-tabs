@@ -32,6 +32,44 @@ interface LanguageModelGlobal {
 export const AI_UNAVAILABLE_REASON =
   'Chrome Built-in AI is unavailable. It requires a recent Chrome version (138 or newer), sufficient storage and memory on supported hardware, and may require enabling the Prompt API flag in chrome://flags.';
 
+const DEFAULT_CLASSIFY_TIMEOUT_MS = 10_000;
+
+function createTimeoutError(timeoutMs: number): Error {
+  const error = new Error(`AI classification timed out after ${timeoutMs}ms.`);
+  error.name = 'TimeoutError';
+  return error;
+}
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  onTimeout?: () => void,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      onTimeout?.();
+      reject(createTimeoutError(timeoutMs));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 function getLanguageModelApi(): LanguageModelApi | undefined {
   const scope = globalThis as unknown as LanguageModelGlobal;
   const api = scope.LanguageModel ?? scope.ai?.languageModel;
@@ -238,19 +276,33 @@ export class ChromeBuiltinAiProvider implements CategoryAiProvider {
     }
   }
 
-  async classify(input: CategoryAiInput): Promise<string | null> {
+  async classify(input: CategoryAiInput, options?: { timeoutMs?: number }): Promise<string | null> {
     const api = getLanguageModelApi();
     if (!api || typeof api.create !== 'function') return null;
     if (input.categories.length === 0) return null;
 
+    const timeoutMs = options?.timeoutMs ?? DEFAULT_CLASSIFY_TIMEOUT_MS;
+    const create = api.create;
     let session: LanguageModelSession | undefined;
+    let timedOut = false;
     try {
-      session = await api.create({});
+      const created = Promise.resolve().then(() => create({}));
+      created.then(
+        (value) => {
+          if (timedOut) void destroySession(value);
+        },
+        () => undefined,
+      );
+      session = await withTimeout(created, timeoutMs, () => {
+        timedOut = true;
+      });
       if (!session || typeof session.prompt !== 'function') return null;
-      const response = await session.prompt(buildClassificationPrompt(input));
+      const activeSession = session;
+      const response = await withTimeout(
+        Promise.resolve().then(() => activeSession.prompt(buildClassificationPrompt(input))),
+        timeoutMs,
+      );
       return parseCategoryResponse(response, input.categories);
-    } catch {
-      return null;
     } finally {
       await destroySession(session);
     }

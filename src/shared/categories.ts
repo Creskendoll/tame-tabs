@@ -126,6 +126,8 @@ export function extractPathTokens(pathname: string): string[] {
     .map((segment) => decodePathSegment(segment).toLowerCase());
 }
 
+const MAX_TAB_TITLE_LENGTH = 200;
+
 export function sanitizeTabTitle(title: string | undefined | null): string {
   if (typeof title !== 'string') return '';
   let cleaned = '';
@@ -133,7 +135,7 @@ export function sanitizeTabTitle(title: string | undefined | null): string {
     const code = character.charCodeAt(0);
     cleaned += code < 32 || code === 127 ? ' ' : character;
   }
-  return cleaned.replace(/\s+/g, ' ').trim();
+  return cleaned.replace(/\s+/g, ' ').trim().slice(0, MAX_TAB_TITLE_LENGTH).trim();
 }
 
 export function buildTabSignals(
@@ -762,10 +764,10 @@ function tokenizeText(value: string): string[] {
     .filter((token) => token.length > 0);
 }
 
-function containsKeyword(haystack: string[], keyword: string): boolean {
+function containsKeyword(haystack: string[], tokens: Set<string>, keyword: string): boolean {
   const parts = tokenizeText(keyword);
   if (parts.length === 0) return false;
-  if (parts.length === 1) return haystack.includes(parts[0]!);
+  if (parts.length === 1) return tokens.has(parts[0]!);
   for (let index = 0; index <= haystack.length - parts.length; index += 1) {
     let matched = true;
     for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
@@ -789,6 +791,9 @@ export function classifyTabCategory(signals: TabSignals): string | null {
   const hostWords = tokenizeText(signals.hostname);
   const pathWords = signals.pathTokens.flatMap(tokenizeText);
   const titleWords = tokenizeText(signals.title);
+  const hostTokens = new Set(hostWords);
+  const pathTokens = new Set(pathWords);
+  const titleTokens = new Set(titleWords);
   let bestCategory: string | null = null;
   let bestScore = 0;
 
@@ -800,9 +805,9 @@ export function classifyTabCategory(signals: TabSignals): string | null {
       score += DOMAIN_SCORE;
     }
     for (const keyword of heuristics.keywords) {
-      if (containsKeyword(hostWords, keyword)) score += HOST_TOKEN_SCORE;
-      if (containsKeyword(pathWords, keyword)) score += PATH_TOKEN_SCORE;
-      if (containsKeyword(titleWords, keyword)) score += TITLE_TOKEN_SCORE;
+      if (containsKeyword(hostWords, hostTokens, keyword)) score += HOST_TOKEN_SCORE;
+      if (containsKeyword(pathWords, pathTokens, keyword)) score += PATH_TOKEN_SCORE;
+      if (containsKeyword(titleWords, titleTokens, keyword)) score += TITLE_TOKEN_SCORE;
     }
     if (score > bestScore) {
       bestScore = score;
