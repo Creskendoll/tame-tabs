@@ -120,7 +120,7 @@ async function openSampleTabs(page: Page, urls: string[]): Promise<number> {
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {
-  userDataDir = await mkdtemp(resolve(tmpdir(), 'tidy-tabs-e2e-'));
+  userDataDir = await mkdtemp(resolve(tmpdir(), 'tame-tabs-e2e-'));
   context = await chromium.launchPersistentContext(userDataDir, {
     headless: false,
     viewport: { width: 1200, height: 900 },
@@ -166,7 +166,7 @@ test('popup renders and quick controls work', async () => {
   await page.setViewportSize({ width: 340, height: 640 });
   await page.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
 
-  await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tame Tabs' })).toBeVisible();
   await expect(page.getByText('Current window', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Keyboard Shortcuts', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Group Tabs Now' })).toBeEnabled();
@@ -256,14 +256,14 @@ test('popup renders and quick controls work', async () => {
   await expect(page.getByText('ON', { exact: true })).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tame Tabs' })).toBeVisible();
   await expect(page.getByLabel('Auto-grouping')).toBeChecked();
   await expect(page.getByLabel('Auto-grouping')).toHaveAttribute('title', 'ON');
 
   await page.getByLabel('Auto-grouping').click();
   await expect(page.getByLabel('Auto-grouping')).not.toBeChecked();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tame Tabs' })).toBeVisible();
   await expect(page.getByLabel('Auto-grouping')).not.toBeChecked();
   await expect(page.getByLabel('Auto-grouping')).toHaveAttribute('title', 'OFF');
 
@@ -286,12 +286,12 @@ test('popup strategy selector stays contained in every locale', async () => {
   const page = await context.newPage();
   await page.setViewportSize({ width: 340, height: 640 });
   await page.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
-  await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tame Tabs' })).toBeVisible();
 
   for (const locale of ['en-US', 'de', 'fr', 'tr', 'it', 'es', 'pt']) {
     await sendMessage(page, { type: 'UPDATE_SETTINGS', patch: { locale } });
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tame Tabs' })).toBeVisible();
     await expect(page.locator('[role="group"] button')).toHaveCount(3);
     await expectComfortaaLoaded(page);
     await expectStrategyButtonsContained(page);
@@ -443,12 +443,12 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
   await expect(page.locator('#preference-locale option')).toHaveCount(8);
   await expect(page.locator('#preference-locale option[value="en-US"]')).toHaveText('English');
   await page.locator('#preference-locale').selectOption('de');
-  await expect(page.getByRole('heading', { name: 'Tidy Tabs Einstellungen' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tame Tabs Einstellungen' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gruppierungsstrategie' }).first()).toBeVisible();
 
   await page.locator('#preference-locale').selectOption('en-US');
   await page.locator('#preference-theme').selectOption('system');
-  await expect(page.getByRole('heading', { name: 'Tidy Tabs Settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tame Tabs Settings' })).toBeVisible();
 
   await page.close();
 });
@@ -496,7 +496,7 @@ test('groups sample tabs via the background message router', async () => {
     )
     .toEqual(['Development', 'News']);
 
-  await expect(groupedSection.getByText('Tidy Tabs', { exact: true })).toHaveCount(0);
+  await expect(groupedSection.getByText('Tame Tabs', { exact: true })).toHaveCount(0);
   const managedGroups = groupedSection
     .locator('article')
     .filter({ has: page.locator('input[aria-label="Group title"]') });
@@ -515,7 +515,7 @@ test('groups sample tabs via the background message router', async () => {
   expect(snapshot.ok).toBe(true);
   const groups = snapshot.data?.groups ?? [];
   expect(groups.map((group) => group.title).sort()).toEqual(['Development', 'News']);
-  expect(groups.every((group) => group.managedByTidyTabs)).toBe(true);
+  expect(groups.every((group) => group.managedByTameTabs)).toBe(true);
   expect(groups.reduce((total, group) => total + group.tabs.length, 0)).toBe(5);
   await page.close();
 });
@@ -569,7 +569,7 @@ test('duplicate tabs controls appear in options across strategies and popup togg
   const popupPage = await context.newPage();
   await popupPage.setViewportSize({ width: 340, height: 640 });
   await popupPage.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
-  await expect(popupPage.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+  await expect(popupPage.getByRole('heading', { name: 'Tame Tabs' })).toBeVisible();
   const popupToggle = popupPage.getByLabel('Auto-duplicate prevention');
   await expect(popupToggle).toBeVisible();
   await expect(popupToggle).toBeEnabled();

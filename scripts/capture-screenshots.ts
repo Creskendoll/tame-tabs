@@ -39,7 +39,7 @@ function assertOk(response: BackgroundResponseShape<unknown>, label: string): vo
 
 async function main(): Promise<void> {
   await mkdir(OUTPUT_DIR, { recursive: true });
-  const userDataDir = await mkdtemp(resolve(tmpdir(), 'tidy-tabs-shots-'));
+  const userDataDir = await mkdtemp(resolve(tmpdir(), 'tame-tabs-shots-'));
   const context = await chromium.launchPersistentContext(userDataDir, {
     headless: false,
     viewport: { width: 1200, height: 1000 },

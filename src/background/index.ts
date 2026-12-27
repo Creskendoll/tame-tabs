@@ -4,4 +4,4 @@ import { registerRouter } from './router';
 registerLifecycleListeners();
 registerRouter();
 
-console.log('Tidy Tabs background service worker started.');
+console.log('Tame Tabs background service worker started.');

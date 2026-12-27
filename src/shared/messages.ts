@@ -7,7 +7,7 @@ export interface WindowGroupSnapshot {
     title: string;
     color: ChromeGroupColor;
     collapsed: boolean;
-    managedByTidyTabs: boolean;
+    managedByTameTabs: boolean;
     groupKey?: string;
     defaultTitle?: string;
     tabs: Array<{

@@ -59,21 +59,21 @@ Changing settings via `UPDATE_SETTINGS` SHALL persist the new value to `chrome.s
 - **THEN** the new settings are persisted and no tab or group mutations occur
 
 ### Requirement: Auto-grouping on tab navigation
-When `enabled === true` and `autoGrouping === true` and an eligible unpinned tab outside any user-created group updates its URL, the extension SHALL compute its `groupKey` and either join an existing Tidy Tabs-managed group in that window or create a new managed group from matching ungrouped eligible tabs once `>= minTabsPerGroup`, without reorganizing unrelated tabs.
+When `enabled === true` and `autoGrouping === true` and an eligible unpinned tab outside any user-created group updates its URL, the extension SHALL compute its `groupKey` and either join an existing Tame Tabs-managed group in that window or create a new managed group from matching ungrouped eligible tabs once `>= minTabsPerGroup`, without reorganizing unrelated tabs.
 
 #### Scenario: Navigating tab joins existing managed group
-- **WHEN** a Tidy Tabs-managed group for `domain:example.de` already exists in window `W` and an ungrouped tab in `W` navigates to `https://example.de/pricing`
+- **WHEN** a Tame Tabs-managed group for `domain:example.de` already exists in window `W` and an ungrouped tab in `W` navigates to `https://example.de/pricing`
 - **THEN** that tab is added to the existing `domain:example.de` group
 
 #### Scenario: Navigating tab meets threshold with another ungrouped tab
 - **WHEN** window `W` has one ungrouped tab at `https://asd.com/a`, `minTabsPerGroup === 2`, and another ungrouped tab navigates to `https://asd.com/b`
-- **THEN** a new Tidy Tabs-managed group is created containing both `asd.com` tabs
+- **THEN** a new Tame Tabs-managed group is created containing both `asd.com` tabs
 
 ### Requirement: Dissolving small managed groups
-When a tab is closed (`tabs.onRemoved`), detached (`tabs.onDetached`), or navigates to a different `groupKey` / ineligible URL, and a Tidy Tabs-managed group in that window drops strictly below `minTabsPerGroup` tabs, the extension SHALL ungroup the remaining tab(s) and remove the group record from `tt_managed_groups`.
+When a tab is closed (`tabs.onRemoved`), detached (`tabs.onDetached`), or navigates to a different `groupKey` / ineligible URL, and a Tame Tabs-managed group in that window drops strictly below `minTabsPerGroup` tabs, the extension SHALL ungroup the remaining tab(s) and remove the group record from `tt_managed_groups`.
 
 #### Scenario: Closing a tab dissolves a 2-tab managed group
-- **WHEN** a Tidy Tabs-managed group has 2 tabs (`minTabsPerGroup === 2`) and 1 tab is closed
+- **WHEN** a Tame Tabs-managed group has 2 tabs (`minTabsPerGroup === 2`) and 1 tab is closed
 - **THEN** the remaining 1 tab is ungrouped via `chrome.tabs.ungroup` and the group ID is deleted from `tt_managed_groups`
 
 ### Requirement: User-created groups are sacred
@@ -82,7 +82,7 @@ The extension SHALL track owned groups in `tt_managed_groups` (`chrome.storage.l
 #### Scenario: Manual grouping skips tabs inside a user-created group
 - **WHEN** a window contains a user-created group `"My Research"` with 2 `example.com` tabs and 2 ungrouped `example.com` tabs, and the user triggers `GROUP_NOW`
 - **THEN** `"My Research"` and its tabs remain completely untouched
-- **AND** only the 2 ungrouped `example.com` tabs are grouped into a new Tidy Tabs-managed group
+- **AND** only the 2 ungrouped `example.com` tabs are grouped into a new Tame Tabs-managed group
 
 #### Scenario: Deleting a managed group in Chrome cleans up tracking
 - **WHEN** Chrome fires `chrome.tabGroups.onRemoved` for a tracked `groupId`

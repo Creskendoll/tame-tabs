@@ -19,27 +19,27 @@ describe('resolveSubdirectoryPathSegments', () => {
       [
         { domainKey: 'github.com', pathSegments: [] },
         { domainKey: 'github.com', pathSegments: ['creskendoll', 'notefy', 'pull'] },
-        { domainKey: 'github.com', pathSegments: ['creskendoll', 'tidy-tabs', 'pull'] },
+        { domainKey: 'github.com', pathSegments: ['creskendoll', 'tame-tabs', 'pull'] },
         { domainKey: 'example.com', pathSegments: ['a', 'pull'] },
         { domainKey: 'other.com', pathSegments: ['a', 'pull'] },
       ],
       ' / ',
     );
 
-    expect(result).toEqual(['', 'Notefy / Pull', 'Tidy-tabs / Pull', 'Pull', 'Pull']);
+    expect(result).toEqual(['', 'Notefy / Pull', 'Tame-tabs / Pull', 'Pull', 'Pull']);
   });
 
   it('is order-independent for colliding paths', () => {
     const items = [
       { domainKey: 'github.com', pathSegments: ['creskendoll', 'notefy', 'pull'] },
-      { domainKey: 'github.com', pathSegments: ['creskendoll', 'tidy-tabs', 'pull'] },
+      { domainKey: 'github.com', pathSegments: ['creskendoll', 'tame-tabs', 'pull'] },
     ];
     expect(resolveSubdirectoryPathSegments(items, ' • ')).toEqual([
       'Notefy • Pull',
-      'Tidy-tabs • Pull',
+      'Tame-tabs • Pull',
     ]);
     expect(resolveSubdirectoryPathSegments([...items].reverse(), ' • ')).toEqual([
-      'Tidy-tabs • Pull',
+      'Tame-tabs • Pull',
       'Notefy • Pull',
     ]);
   });
@@ -52,16 +52,16 @@ describe('subdirectory distinct naming', () => {
         'https://github.com/Creskendoll/notefy/pull/1',
         'https://github.com/Creskendoll/notefy/pull/2',
         'https://github.com/Creskendoll/notefy/pull/3',
-        'https://github.com/Creskendoll/tidy-tabs/pull/1',
-        'https://github.com/Creskendoll/tidy-tabs/pull/2',
-        'https://github.com/Creskendoll/tidy-tabs/pull/3',
+        'https://github.com/Creskendoll/tame-tabs/pull/1',
+        'https://github.com/Creskendoll/tame-tabs/pull/2',
+        'https://github.com/Creskendoll/tame-tabs/pull/3',
       ]),
       { minTabsPerGroup: 2, respectSubdomains: false },
     );
 
     expect(titlesByKey(plan.groups)).toEqual({
       'subdir:github.com/creskendoll/notefy/pull': 'Github • Notefy • Pull',
-      'subdir:github.com/creskendoll/tidy-tabs/pull': 'Github • Tidy-tabs • Pull',
+      'subdir:github.com/creskendoll/tame-tabs/pull': 'Github • Tame-tabs • Pull',
     });
   });
 
@@ -90,9 +90,9 @@ describe('subdirectory distinct naming', () => {
         'https://github.com/Creskendoll/notefy/pull/1',
         'https://github.com/Creskendoll/notefy/pull/2',
         'https://github.com/Creskendoll/notefy/pull/3',
-        'https://github.com/Creskendoll/tidy-tabs/pull/1',
-        'https://github.com/Creskendoll/tidy-tabs/pull/2',
-        'https://github.com/Creskendoll/tidy-tabs/pull/3',
+        'https://github.com/Creskendoll/tame-tabs/pull/1',
+        'https://github.com/Creskendoll/tame-tabs/pull/2',
+        'https://github.com/Creskendoll/tame-tabs/pull/3',
         'https://github.com/Foo/notefy/pull/1',
         'https://github.com/Foo/notefy/pull/2',
         'https://github.com/Foo/notefy/pull/3',
@@ -102,7 +102,7 @@ describe('subdirectory distinct naming', () => {
 
     expect(titlesByKey(plan.groups)).toEqual({
       'subdir:github.com/creskendoll/notefy/pull': 'Github • Creskendoll • Notefy • Pull',
-      'subdir:github.com/creskendoll/tidy-tabs/pull': 'Github • Creskendoll • Tidy-tabs • Pull',
+      'subdir:github.com/creskendoll/tame-tabs/pull': 'Github • Creskendoll • Tame-tabs • Pull',
       'subdir:github.com/foo/notefy/pull': 'Github • Foo • Notefy • Pull',
     });
   });
@@ -112,15 +112,15 @@ describe('subdirectory distinct naming', () => {
       makeTabs([
         'https://github.com/Creskendoll/notefy/pull/1',
         'https://github.com/Creskendoll/notefy/pull/2',
-        'https://github.com/Foo/tidy-tabs/pull/1',
-        'https://github.com/Foo/tidy-tabs/pull/2',
+        'https://github.com/Foo/tame-tabs/pull/1',
+        'https://github.com/Foo/tame-tabs/pull/2',
       ]),
       { minTabsPerGroup: 2, respectSubdomains: false },
     );
 
     expect(titlesByKey(plan.groups)).toEqual({
       'subdir:github.com/creskendoll/notefy/pull': 'Github • Creskendoll • Notefy • Pull',
-      'subdir:github.com/foo/tidy-tabs/pull': 'Github • Foo • Tidy-tabs • Pull',
+      'subdir:github.com/foo/tame-tabs/pull': 'Github • Foo • Tame-tabs • Pull',
     });
   });
 
@@ -197,9 +197,9 @@ describe('subdirectory distinct naming', () => {
         'https://github.com/Creskendoll/notefy/pull/1',
         'https://github.com/Creskendoll/notefy/pull/2',
         'https://github.com/Creskendoll/notefy/pull/3',
-        'https://github.com/Creskendoll/tidy-tabs/pull/1',
-        'https://github.com/Creskendoll/tidy-tabs/pull/2',
-        'https://github.com/Creskendoll/tidy-tabs/pull/3',
+        'https://github.com/Creskendoll/tame-tabs/pull/1',
+        'https://github.com/Creskendoll/tame-tabs/pull/2',
+        'https://github.com/Creskendoll/tame-tabs/pull/3',
       ]),
       {
         minTabsPerGroup: 2,
@@ -213,7 +213,7 @@ describe('subdirectory distinct naming', () => {
 
     expect(titlesByKey(plan.groups)).toEqual({
       'subdir:github.com/creskendoll/notefy/pull': 'Github.com / Notefy / Pull (3)',
-      'subdir:github.com/creskendoll/tidy-tabs/pull': 'Github.com / Tidy-tabs / Pull (3)',
+      'subdir:github.com/creskendoll/tame-tabs/pull': 'Github.com / Tame-tabs / Pull (3)',
     });
   });
 });

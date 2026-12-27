@@ -17,8 +17,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm run build
-      - run: cd dist && zip -r ../tidy-tabs.zip .
+      - run: cd dist && zip -r ../tame-tabs.zip .
       - uses: actions/upload-artifact@v4
         with:
-          name: tidy-tabs
-          path: tidy-tabs.zip
+          name: tame-tabs
+          path: tame-tabs.zip

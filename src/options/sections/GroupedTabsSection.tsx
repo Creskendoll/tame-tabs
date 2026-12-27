@@ -201,7 +201,7 @@ export default function GroupedTabsSection({
             ) : (
               <div className="space-y-3">
                 {snapshot.groups.map((group) => {
-                  const managed = group.managedByTidyTabs;
+                  const managed = group.managedByTameTabs;
                   const displayedTitle = titles[group.groupId] ?? group.title;
                   const showReset = managed && shouldShowReset(displayedTitle, group.defaultTitle);
                   return (

@@ -6,11 +6,11 @@ Define the Extension Popup quick controls and the full-page Options Advanced Set
 ## Requirements
 
 ### Requirement: Extension Popup quick controls
-Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Tidy Tabs logo beside the title, an Advanced Settings gear icon button, primary-colored toggles for Extension, Auto-Grouping, and Auto-Duplicate Prevention (no visible status text; state exposed via checkbox semantics and hover tooltips), a `"Grouping strategy"` selector, and a Group Tabs Now button with feedback toast. It SHALL wait for settings hydration before rendering live toggles.
+Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Tame Tabs logo beside the title, an Advanced Settings gear icon button, primary-colored toggles for Extension, Auto-Grouping, and Auto-Duplicate Prevention (no visible status text; state exposed via checkbox semantics and hover tooltips), a `"Grouping strategy"` selector, and a Group Tabs Now button with feedback toast. It SHALL wait for settings hydration before rendering live toggles.
 
-#### Scenario: Popup header displays Tidy Tabs logo alongside the title
+#### Scenario: Popup header displays Tame Tabs logo alongside the title
 - **WHEN** the user opens `src/popup/index.html`
-- **THEN** the popup header renders the Tidy Tabs SVG logo (`icons/icon.svg`, decorative `alt=""`) beside the `"Tidy Tabs"` heading and the Advanced Settings gear icon button
+- **THEN** the popup header renders the Tame Tabs SVG logo (`icons/icon.svg`, decorative `alt=""`) beside the `"Tame Tabs"` heading and the Advanced Settings gear icon button
 
 #### Scenario: Popup toggles use primary styling with tooltip state and no visible status text
 - **WHEN** the popup finishes loading settings
@@ -48,11 +48,11 @@ Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Ti
 - **AND** the Auto-Duplicate Prevention toggle renders immediately in the ON state without a flip transition
 
 ### Requirement: Options Page strategy, naming, and domain override sections
-`src/options/index.html` SHALL render a sticky top bar with the Tidy Tabs logo, visible-section nav links, and centered pointer-cursor strategy buttons with icons, with no `"Options"` pill. Selecting a strategy SHALL show only relevant settings (`respectSubdomains` only for `subdirectory`/`domain`, no Site Category disclaimer, active strategy's Naming Template with `YouTube • Watch` / `YouTube` previews, and Categories by Domain only for `category`).
+`src/options/index.html` SHALL render a sticky top bar with the Tame Tabs logo, visible-section nav links, and centered pointer-cursor strategy buttons with icons, with no `"Options"` pill. Selecting a strategy SHALL show only relevant settings (`respectSubdomains` only for `subdirectory`/`domain`, no Site Category disclaimer, active strategy's Naming Template with `YouTube • Watch` / `YouTube` previews, and Categories by Domain only for `category`).
 
 #### Scenario: Top bar is sticky with logo, strategy cards, and no Options pill
 - **WHEN** the user opens `src/options/index.html`
-- **THEN** the header is sticky at the top, displays the Tidy Tabs logo and clickable strategy cards with pointer cursor affordances
+- **THEN** the header is sticky at the top, displays the Tame Tabs logo and clickable strategy cards with pointer cursor affordances
 - **AND** no `"Options"` badge pill is rendered
 
 #### Scenario: Strategy buttons in the sticky top bar are centered with icons
@@ -79,17 +79,17 @@ Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Ti
 - **AND** the default `domain` template (`{domain}`) preview displays `YouTube`
 
 #### Scenario: Naming template edits update existing managed group titles without moving tabs
-- **WHEN** the user edits the active strategy's template in `NamingTemplatesSection` while Tidy Tabs is enabled
-- **THEN** the live preview updates immediately and existing Tidy Tabs-managed Chrome tab group titles refresh immediately using the new template
+- **WHEN** the user edits the active strategy's template in `NamingTemplatesSection` while Tame Tabs is enabled
+- **THEN** the live preview updates immediately and existing Tame Tabs-managed Chrome tab group titles refresh immediately using the new template
 - **AND** open browser tabs are not moved, added, ungrouped, or dissolved, and user-created groups remain untouched
 
 ### Requirement: Options Page Currently Grouped Tabs live view
-`GroupedTabsSection` SHALL render all Chrome tab groups in the target window with one color indicator on the left per group: managed groups SHALL place the interactive `ColorPicker` on the left (no duplicate dot, no `"Tidy Tabs"` pill) with inline rename, dirty-only reset, ungroup, dissolve, and focus controls; user-created groups SHALL show one static left color dot, a `"User group"` badge, and remain read-only (focus only; background enforces `GROUP_NOT_MANAGED`).
+`GroupedTabsSection` SHALL render all Chrome tab groups in the target window with one color indicator on the left per group: managed groups SHALL place the interactive `ColorPicker` on the left (no duplicate dot, no `"Tame Tabs"` pill) with inline rename, dirty-only reset, ungroup, dissolve, and focus controls; user-created groups SHALL show one static left color dot, a `"User group"` badge, and remain read-only (focus only; background enforces `GROUP_NOT_MANAGED`).
 
-#### Scenario: Managed group renders one left-side color picker and no Tidy Tabs pill
-- **WHEN** `GroupedTabsSection` renders a Tidy Tabs-managed group
+#### Scenario: Managed group renders one left-side color picker and no Tame Tabs pill
+- **WHEN** `GroupedTabsSection` renders a Tame Tabs-managed group
 - **THEN** the interactive `ColorPicker` appears on the left side of the group header with no second color dot
-- **AND** no `"Tidy Tabs"` pill badge is rendered
+- **AND** no `"Tame Tabs"` pill badge is rendered
 
 #### Scenario: User-created group remains read-only with one left-side color dot
 - **WHEN** `GroupedTabsSection` renders a user-created group

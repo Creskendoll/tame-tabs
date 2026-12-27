@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 function manifestVariantPlugin(variant: string): Plugin {
   return {
-    name: 'tidy-tabs-manifest-variant',
+    name: 'tame-tabs-manifest-variant',
     async closeBundle() {
       if (variant !== 'no-tabs') return;
       const manifestPath = resolve(process.cwd(), 'dist/manifest.json');
@@ -24,11 +24,11 @@ function manifestVariantPlugin(variant: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'TIDY_TABS_');
+  const env = loadEnv(mode, process.cwd(), 'TAME_TABS_');
   const variant =
-    process.env.TIDY_TABS_MANIFEST_VARIANT || env.TIDY_TABS_MANIFEST_VARIANT || 'store';
+    process.env.TAME_TABS_MANIFEST_VARIANT || env.TAME_TABS_MANIFEST_VARIANT || 'store';
   if (variant !== 'store' && variant !== 'no-tabs') {
-    throw new Error(`Unsupported TIDY_TABS_MANIFEST_VARIANT: ${variant}`);
+    throw new Error(`Unsupported TAME_TABS_MANIFEST_VARIANT: ${variant}`);
   }
 
   return {

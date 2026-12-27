@@ -839,8 +839,8 @@ describe('message router', () => {
     const snapshot = snapshotResult.data as WindowGroupSnapshot;
     expect(snapshot.windowId).toBe(1);
     expect(snapshot.groups).toHaveLength(2);
-    const managed = snapshot.groups.find((group) => group.managedByTidyTabs);
-    const user = snapshot.groups.find((group) => !group.managedByTidyTabs);
+    const managed = snapshot.groups.find((group) => group.managedByTameTabs);
+    const user = snapshot.groups.find((group) => !group.managedByTameTabs);
     expect(managed).toMatchObject({
       title: 'Example',
       color: 'blue',
@@ -1249,6 +1249,6 @@ describe('background service worker startup', () => {
       command: 1,
       message: 1,
     });
-    expect(logSpy).toHaveBeenCalledWith('Tidy Tabs background service worker started.');
+    expect(logSpy).toHaveBeenCalledWith('Tame Tabs background service worker started.');
   });
 });

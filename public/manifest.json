@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Tidy Tabs",
+  "name": "Tame Tabs",
   "version": "1.0.0",
   "description": "Automatically or manually organize browser tabs into clean Chrome Tab Groups.",
   "permissions": ["tabs", "tabGroups", "storage"],
@@ -16,7 +16,7 @@
   },
   "action": {
     "default_popup": "src/popup/index.html",
-    "default_title": "Tidy Tabs",
+    "default_title": "Tame Tabs",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

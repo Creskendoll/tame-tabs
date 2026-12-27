@@ -12,7 +12,7 @@ import {
 import { getSettings, updateSettings } from './storage';
 
 function reportError(context: string, error: unknown): void {
-  console.error(`Tidy Tabs: ${context} failed.`, error);
+  console.error(`Tame Tabs: ${context} failed.`, error);
 }
 
 export async function handleCommand(command: string): Promise<void> {

@@ -1,7 +1,7 @@
 # extension-foundation Specification
 
 ## Purpose
-Establish the repository build, linting, formatting, testing, supply-chain security, CI/CD, and Playwright screenshot automation foundation for the Tidy Tabs Chrome Manifest V3 extension.
+Establish the repository build, linting, formatting, testing, supply-chain security, CI/CD, and Playwright screenshot automation foundation for the Tame Tabs Chrome Manifest V3 extension.
 
 ## Requirements
 

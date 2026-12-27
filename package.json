@@ -1,5 +1,5 @@
 {
-  "name": "tidy-tabs",
+  "name": "tame-tabs",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
-    "build:store": "TIDY_TABS_MANIFEST_VARIANT=store vite build",
-    "build:dev": "TIDY_TABS_MANIFEST_VARIANT=no-tabs vite build",
+    "build:store": "TAME_TABS_MANIFEST_VARIANT=store vite build",
+    "build:dev": "TAME_TABS_MANIFEST_VARIANT=no-tabs vite build",
     "test:e2e": "playwright test",
     "screenshots": "node --experimental-strip-types scripts/capture-screenshots.ts"
   },

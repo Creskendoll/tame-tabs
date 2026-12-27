@@ -1,4 +1,4 @@
-# Tidy Tabs — Dependencies & Supply-Chain Policy
+# Tame Tabs — Dependencies & Supply-Chain Policy
 
 ## 1. Strict Supply-Chain Rules
 

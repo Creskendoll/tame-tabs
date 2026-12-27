@@ -20,10 +20,10 @@ describe('CP0 loadable shell', () => {
 
   it('renders popup and options placeholders', () => {
     const popup = renderToStaticMarkup(createElement(PopupApp));
-    expect(popup).toContain('Tidy Tabs');
+    expect(popup).toContain('Tame Tabs');
     expect(popup).toContain('Advanced Settings');
 
     const options = renderToStaticMarkup(createElement(OptionsApp));
-    expect(options).toContain('Tidy Tabs Settings');
+    expect(options).toContain('Tame Tabs Settings');
   });
 });

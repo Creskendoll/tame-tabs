@@ -1,8 +1,8 @@
-# Tidy Tabs — Architecture
+# Tame Tabs — Architecture
 
 ## 1. High-Level Overview
 
-Tidy Tabs is a 100% local Chrome/Chromium Manifest V3 extension organized around three strict boundaries:
+Tame Tabs is a 100% local Chrome/Chromium Manifest V3 extension organized around three strict boundaries:
 
 1. **Pure Domain Layer (`src/shared/`)** — Framework-free, Chrome-API-free TypeScript modules for URL normalization, PSL domain parsing, grouping strategies, tokenized naming, color assignment, i18n formatting, and data contracts. Fully unit-tested in Node via Vitest without browser mocks.
 2. **Background Service Worker (`src/background/`)** — MV3 event-driven orchestrator owning Chrome tab/group mutations, `chrome.storage.local` persistence, managed-group tracking, `chrome.commands` handlers, metadata extraction orchestration, local AI provider execution, and the runtime message router.
@@ -49,7 +49,7 @@ flowchart LR
 Every module path below has a clear single owner so parallel agents can work concurrently without merge conflicts:
 
 ```text
-tidy-tabs/
+tame-tabs/
 ├── .github/workflows/
 │   ├── verify.yml                 # PR & push: lint, format, typecheck, test
 │   └── build.yml                  # main only: build & upload unpacked zip artifact
@@ -141,7 +141,7 @@ We use **Plain Vite** (`vite.config.ts`) with Rollup multi-entry inputs — **ze
 ```json
 {
   "manifest_version": 3,
-  "name": "Tidy Tabs",
+  "name": "Tame Tabs",
   "version": "1.0.0",
   "description": "Automatically or manually organize browser tabs into clean Chrome Tab Groups.",
   "permissions": ["tabs", "tabGroups", "storage"],
@@ -151,7 +151,7 @@ We use **Plain Vite** (`vite.config.ts`) with Rollup multi-entry inputs — **ze
   },
   "action": {
     "default_popup": "src/popup/index.html",
-    "default_title": "Tidy Tabs"
+    "default_title": "Tame Tabs"
   },
   "options_page": "src/options/index.html",
   "commands": {
@@ -178,7 +178,7 @@ We use **Plain Vite** (`vite.config.ts`) with Rollup multi-entry inputs — **ze
 
 ### Restricted-Environment Dev Build (`no-tabs` Variant)
 - The default build (`store`, used by CI and `pnpm run build:store`) emits `public/manifest.json` unchanged (`permissions: ["tabs", "tabGroups", "storage"]`, no `host_permissions`).
-- For local development in browser environments where policy blocks the `"tabs"` permission, `vite.config.ts` supports `TIDY_TABS_MANIFEST_VARIANT=no-tabs` (via `pnpm run build:dev` or a gitignored `.env.local` file containing `TIDY_TABS_MANIFEST_VARIANT=no-tabs`).
+- For local development in browser environments where policy blocks the `"tabs"` permission, `vite.config.ts` supports `TAME_TABS_MANIFEST_VARIANT=no-tabs` (via `pnpm run build:dev` or a gitignored `.env.local` file containing `TAME_TABS_MANIFEST_VARIANT=no-tabs`).
 - When `no-tabs` is active, the build rewrites `dist/manifest.json` to drop `"tabs"` and add `"host_permissions": ["http://*/*", "https://*/*"]`. The runtime code is shared across both builds; without `"tabs"`, Chrome simply omits `tab.url` for non-HTTP(S) tabs so duplicate prevention gracefully skips them while HTTP(S) features continue to work.
 
 ## 5. MV3 Service Worker Persistence Invariants

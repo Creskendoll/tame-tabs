@@ -51,7 +51,7 @@ describe('CP2 popup UI', () => {
 
   it('renders quick controls safely without a chrome global', () => {
     const html = renderPopup();
-    expect(html).toContain('Tidy Tabs');
+    expect(html).toContain('Tame Tabs');
     expect(html).toContain('Auto-Grouping');
     expect(html).toContain('Auto-duplicate prevention');
     expect(html).toContain('Group Tabs Now');

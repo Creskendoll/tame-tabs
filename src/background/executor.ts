@@ -504,7 +504,7 @@ export async function groupWindowNow(
     if (!settings.enabled) {
       return {
         ok: false,
-        error: { code: 'EXTENSION_DISABLED', message: 'Tidy Tabs is disabled.' },
+        error: { code: 'EXTENSION_DISABLED', message: 'Tame Tabs is disabled.' },
       };
     }
 
@@ -727,7 +727,7 @@ export async function getWindowSnapshot(windowId: number): Promise<WindowGroupSn
       title: group.title ?? '',
       color: group.color as ChromeGroupColor,
       collapsed: group.collapsed === true,
-      managedByTidyTabs: record !== undefined,
+      managedByTameTabs: record !== undefined,
       ...(record !== undefined ? { groupKey: record.groupKey } : {}),
       ...(record?.defaultTitle !== undefined ? { defaultTitle: record.defaultTitle } : {}),
       tabs: groupTabs,

@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('GroupedTabsSection color indicators and badges', () => {
-  it('renders one left-side ColorPicker and no Tidy Tabs badge for managed groups', () => {
+  it('renders one left-side ColorPicker and no Tame Tabs badge for managed groups', () => {
     const snapshot: WindowGroupSnapshot = {
       windowId: 1,
       groups: [
@@ -43,7 +43,7 @@ describe('GroupedTabsSection color indicators and badges', () => {
           title: 'Example',
           color: 'blue',
           collapsed: false,
-          managedByTidyTabs: true,
+          managedByTameTabs: true,
           groupKey: 'domain:example.com',
           defaultTitle: 'Example',
           tabs: [],
@@ -59,7 +59,7 @@ describe('GroupedTabsSection color indicators and badges', () => {
     const colorPickers = html.match(/aria-expanded="false"/g) ?? [];
     expect(colorPickers).toHaveLength(1);
     expect(html).not.toContain('h-3 w-3 rounded-full');
-    expect(html).not.toContain('>Tidy Tabs<');
+    expect(html).not.toContain('>Tame Tabs<');
     expect(html).not.toContain('badge-primary');
 
     const pickerIndex = html.indexOf('aria-expanded="false"');
@@ -77,7 +77,7 @@ describe('GroupedTabsSection color indicators and badges', () => {
           title: 'Manual',
           color: 'grey',
           collapsed: false,
-          managedByTidyTabs: false,
+          managedByTameTabs: false,
           tabs: [],
         },
       ],
@@ -91,7 +91,7 @@ describe('GroupedTabsSection color indicators and badges', () => {
     expect(html.match(/h-3 w-3 rounded-full/g)).toHaveLength(1);
     expect(html).not.toContain('aria-expanded="false"');
     expect(html).toContain('User group');
-    expect(html).not.toContain('>Tidy Tabs<');
+    expect(html).not.toContain('>Tame Tabs<');
     expect(html).not.toContain('badge-primary');
   });
 
@@ -104,7 +104,7 @@ describe('GroupedTabsSection color indicators and badges', () => {
           title: 'Example',
           color: 'blue',
           collapsed: false,
-          managedByTidyTabs: true,
+          managedByTameTabs: true,
           tabs: [],
         },
         {
@@ -112,7 +112,7 @@ describe('GroupedTabsSection color indicators and badges', () => {
           title: 'News',
           color: 'green',
           collapsed: false,
-          managedByTidyTabs: true,
+          managedByTameTabs: true,
           tabs: [],
         },
       ],

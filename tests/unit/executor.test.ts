@@ -191,7 +191,7 @@ function subdirectoryRecord(
 function collidingManaged(): Record<string, ManagedGroupRecord> {
   return {
     '200': subdirectoryRecord(200, 'creskendoll/notefy/pull', 'Github • Notefy • Pull'),
-    '201': subdirectoryRecord(201, 'creskendoll/tidy-tabs/pull', 'Github • Tidy-tabs • Pull'),
+    '201': subdirectoryRecord(201, 'creskendoll/tame-tabs/pull', 'Github • Tame-tabs • Pull'),
   };
 }
 
@@ -200,11 +200,11 @@ function seedCollidingPair(
   options: { notefyTitle?: string } = {},
 ) {
   h.addGroup({ id: 200, title: options.notefyTitle ?? 'Github • Notefy • Pull' });
-  h.addGroup({ id: 201, title: 'Github • Tidy-tabs • Pull' });
+  h.addGroup({ id: 201, title: 'Github • Tame-tabs • Pull' });
   h.addTab({ url: 'https://github.com/Creskendoll/notefy/pull/1', groupId: 200 });
   h.addTab({ url: 'https://github.com/Creskendoll/notefy/pull/2', groupId: 200 });
-  h.addTab({ url: 'https://github.com/Creskendoll/tidy-tabs/pull/1', groupId: 201 });
-  h.addTab({ url: 'https://github.com/Creskendoll/tidy-tabs/pull/2', groupId: 201 });
+  h.addTab({ url: 'https://github.com/Creskendoll/tame-tabs/pull/1', groupId: 201 });
+  h.addTab({ url: 'https://github.com/Creskendoll/tame-tabs/pull/2', groupId: 201 });
 }
 
 function setup(
@@ -238,9 +238,9 @@ describe('subdirectory managed group title refresh', () => {
     await refreshManagedGroupTitles(settings);
 
     expect(h.getGroup(200)?.title).toBe('Github.com / Notefy / Pull (2)');
-    expect(h.getGroup(201)?.title).toBe('Github.com / Tidy-tabs / Pull (2)');
+    expect(h.getGroup(201)?.title).toBe('Github.com / Tame-tabs / Pull (2)');
     expect(h.managedRecords()['200']?.defaultTitle).toBe('Github.com / Notefy / Pull (2)');
-    expect(h.managedRecords()['201']?.defaultTitle).toBe('Github.com / Tidy-tabs / Pull (2)');
+    expect(h.managedRecords()['201']?.defaultTitle).toBe('Github.com / Tame-tabs / Pull (2)');
   });
 
   it('re-simplifies the remaining title when closing a tab dissolves the colliding group', async () => {

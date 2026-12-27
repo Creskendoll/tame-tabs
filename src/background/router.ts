@@ -74,7 +74,7 @@ function groupNotManaged(groupId: number): BackgroundResponse {
     ok: false,
     error: {
       code: 'GROUP_NOT_MANAGED',
-      message: `Group ${groupId} is not managed by Tidy Tabs.`,
+      message: `Group ${groupId} is not managed by Tame Tabs.`,
     },
   };
 }
@@ -192,7 +192,7 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
         if (!settings.enabled) {
           return {
             ok: false,
-            error: { code: 'EXTENSION_DISABLED', message: 'Tidy Tabs is disabled.' },
+            error: { code: 'EXTENSION_DISABLED', message: 'Tame Tabs is disabled.' },
           };
         }
         return { ok: true, data: await deduplicateAllWindowsNow() };

@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Project: Tidy Tabs — Chrome/Chromium Manifest V3 browser extension for automatic and manual tab grouping.
+  Project: Tame Tabs — Chrome/Chromium Manifest V3 browser extension for automatic and manual tab grouping.
   Stack: React + TypeScript, Tailwind CSS + DaisyUI, Plain Vite multi-entry build (no third-party MV3 Vite plugins).
   Linting/Formatting: Oxlint + Oxfmt only (never ESLint, Prettier, or Biome).
   Package Manager: pnpm with ignore-scripts=true in .npmrc and --ignore-scripts in CI.

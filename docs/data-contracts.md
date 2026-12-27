@@ -1,4 +1,4 @@
-# Tidy Tabs — Data Contracts & Schemas
+# Tame Tabs — Data Contracts & Schemas
 
 This document is the single source of truth for all TypeScript interfaces, `chrome.storage.local` keys, runtime messages, starter categories, and naming tokens. Implementers MUST copy these exact names and shapes without inventing aliases.
 
@@ -154,7 +154,7 @@ All storage keys are prefixed with `tt_` to avoid collisions:
 | Key | Value Type | Purpose |
 |---|---|---|
 | `tt_settings` | `ExtensionSettings` | Full user configuration (`schemaVersion: 1`). |
-| `tt_managed_groups` | `Record<string, ManagedGroupRecord>` | Keyed by `String(chromeGroupId)`. Tracks every Chrome tab group owned by Tidy Tabs so user-created groups are never touched. |
+| `tt_managed_groups` | `Record<string, ManagedGroupRecord>` | Keyed by `String(chromeGroupId)`. Tracks every Chrome tab group owned by Tame Tabs so user-created groups are never touched. |
 | `tt_ai_cache` | `Record<string, AiCacheEntry>` | Keyed by lowercase registrable domain (`eTLD+1`, e.g. `"notion.so"`). Stores local AI classification results & manual overrides. |
 
 ```ts
@@ -165,7 +165,7 @@ export interface ManagedGroupRecord {
   groupKey: string;
   strategy: GroupingStrategy | 'override';
   createdAt: number; // epoch ms
-  /** Template-generated original title, recorded when Tidy Tabs creates or refreshes the group. */
+  /** Template-generated original title, recorded when Tame Tabs creates or refreshes the group. */
   defaultTitle?: string;
   /** True when the user manually renamed the group in Currently Grouped Tabs. */
   customTitle?: boolean;
@@ -194,7 +194,7 @@ export interface WindowGroupSnapshot {
     title: string;
     color: ChromeGroupColor;
     collapsed: boolean;
-    managedByTidyTabs: boolean;
+    managedByTameTabs: boolean;
     groupKey?: string;
     defaultTitle?: string;
     tabs: Array<{

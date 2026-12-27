@@ -1,4 +1,4 @@
-# Tidy Tabs — Checkpoint Plan & Parallel Execution DAG
+# Tame Tabs — Checkpoint Plan & Parallel Execution DAG
 
 Every checkpoint (CP0–CP6) produces a **working, manually installable Chrome extension** (`chrome://extensions` → **Load unpacked** → select `dist/`).
 

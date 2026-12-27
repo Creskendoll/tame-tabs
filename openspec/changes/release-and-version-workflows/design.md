@@ -2,7 +2,7 @@
 
 ## Context
 
-See `proposal.md` for motivation and scope. Currently Tidy Tabs has `.github/workflows/verify.yml` and `.github/workflows/build.yml` using `actions/checkout@v4`, `pnpm/action-setup@v4`, `actions/setup-node@v4` (Node 22), and `pnpm install --frozen-lockfile --ignore-scripts`. Extension version is stored in `package.json` (`version`) and `public/manifest.json` (`version`), and `verify.yml` enforces version parity alongside `dist/manifest.json` having `"tabs"` and no `"host_permissions"`. `@types/node` is intentionally absent (`docs/dependencies.md`), and `scripts/node-shims.d.ts` provides minimal Node ambient types for scripts under `scripts/`.
+See `proposal.md` for motivation and scope. Currently Tame Tabs has `.github/workflows/verify.yml` and `.github/workflows/build.yml` using `actions/checkout@v4`, `pnpm/action-setup@v4`, `actions/setup-node@v4` (Node 22), and `pnpm install --frozen-lockfile --ignore-scripts`. Extension version is stored in `package.json` (`version`) and `public/manifest.json` (`version`), and `verify.yml` enforces version parity alongside `dist/manifest.json` having `"tabs"` and no `"host_permissions"`. `@types/node` is intentionally absent (`docs/dependencies.md`), and `scripts/node-shims.d.ts` provides minimal Node ambient types for scripts under `scripts/`.
 
 ## Goals / Non-Goals
 
@@ -32,7 +32,7 @@ See `proposal.md` for motivation and scope. Currently Tidy Tabs has `.github/wor
   - `access_token_lifetime: 300s`
   - `create_credentials_file: false`
   Then pass `${{ steps.auth.outputs.access_token }}` as `CWS_ACCESS_TOKEN` to `scripts/cws-publish.ts`.
-- **Rationale:** Zero long-lived CI secrets (no JSON private key to rotate or leak), short 5-minute token TTL scoped exclusively to `chromewebstore`, restricted to `Creskendoll/tidy-tabs` via GCP WIF attribute condition, and removes all cryptographic JWT signing from `scripts/cws-publish.ts`.
+- **Rationale:** Zero long-lived CI secrets (no JSON private key to rotate or leak), short 5-minute token TTL scoped exclusively to `chromewebstore`, restricted to `Creskendoll/tame-tabs` via GCP WIF attribute condition, and removes all cryptographic JWT signing from `scripts/cws-publish.ts`.
 - **TypeScript support:** Add minimal declarations for `node:fs/promises` binary `readFile` overload, `node:url` (`fileURLToPath`), and `process.argv` to `scripts/node-shims.d.ts` so `pnpm run typecheck` stays green without `@types/node`.
 
 ### 3. Chrome Web Store API v2 Upload → Poll → Publish Flow
@@ -48,9 +48,9 @@ See `proposal.md` for motivation and scope. Currently Tidy Tabs has `.github/wor
      - Body: `JSON.stringify({ publishType: "DEFAULT_PUBLISH" })`
 - **Ordering in `release.yml`:**
   - `prepare` (validate `commit_sha`, verify `package.json` & `public/manifest.json` share strict SemVer `X.Y.Z`, verify `refs/tags/vX.Y.Z` does not exist on `origin`).
-  - `build` (needs `prepare`; checkout exact `sha`, `pnpm install --frozen-lockfile --ignore-scripts`, `lint`, `format:check`, `typecheck`, `test`, `pnpm run build:store`, verify `dist/manifest.json` has `tabs`, no `host_permissions`, and exact version match, zip `dist/` into `tidy-tabs-vX.Y.Z.zip`, upload workflow artifact).
-  - `release` (needs `[prepare, build]`; `permissions: { contents: write }`; download artifact, verify exactly `tidy-tabs-vX.Y.Z.zip` exists, create GitHub Release via `gh release create "$TAG" "tidy-tabs-${TAG}.zip" --target "$SHA" --title "Tidy Tabs ${TAG}" --generate-notes` plus `--draft` when `inputs.draft == true`).
-  - `publish-cws` (needs `[prepare, release]`; `if: ${{ !inputs.draft && !inputs.skip_cws }}`; `permissions: { id-token: write, contents: read }`; checkout `sha` for `scripts/cws-publish.ts`, authenticate via `google-github-actions/auth@v3` with `vars.CWS_WIF_PROVIDER` & `vars.CWS_SERVICE_ACCOUNT`, download artifact `tidy-tabs-vX.Y.Z.zip`, run `node --experimental-strip-types scripts/cws-publish.ts <zipPath>` with `CWS_ACCESS_TOKEN`, `CWS_PUBLISHER_ID`, `CWS_ITEM_ID`).
+  - `build` (needs `prepare`; checkout exact `sha`, `pnpm install --frozen-lockfile --ignore-scripts`, `lint`, `format:check`, `typecheck`, `test`, `pnpm run build:store`, verify `dist/manifest.json` has `tabs`, no `host_permissions`, and exact version match, zip `dist/` into `tame-tabs-vX.Y.Z.zip`, upload workflow artifact).
+  - `release` (needs `[prepare, build]`; `permissions: { contents: write }`; download artifact, verify exactly `tame-tabs-vX.Y.Z.zip` exists, create GitHub Release via `gh release create "$TAG" "tame-tabs-${TAG}.zip" --target "$SHA" --title "Tame Tabs ${TAG}" --generate-notes` plus `--draft` when `inputs.draft == true`).
+  - `publish-cws` (needs `[prepare, release]`; `if: ${{ !inputs.draft && !inputs.skip_cws }}`; `permissions: { id-token: write, contents: read }`; checkout `sha` for `scripts/cws-publish.ts`, authenticate via `google-github-actions/auth@v3` with `vars.CWS_WIF_PROVIDER` & `vars.CWS_SERVICE_ACCOUNT`, download artifact `tame-tabs-vX.Y.Z.zip`, run `node --experimental-strip-types scripts/cws-publish.ts <zipPath>` with `CWS_ACCESS_TOKEN`, `CWS_PUBLISHER_ID`, `CWS_ITEM_ID`).
 - **Concurrency:** `group: release-${{ inputs.commit_sha }}`, `cancel-in-progress: false`.
 
 ### 4. `version-bump.yml` Formatting Preservation
