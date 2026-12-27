@@ -173,6 +173,9 @@ We use **Plain Vite** (`vite.config.ts`) with Rollup multi-entry inputs — **ze
 - `storage`: Persist settings, managed group IDs, domain rules, and local AI cache in `chrome.storage.local`.
 - `host_permissions: ["http://*/*", "https://*/*"]`: Grants read access to `tab.url` and `tab.title` on `http:`/`https:` tabs via `chrome.tabs.query()` while respecting Chrome Enterprise `runtime_blocked_hosts` and avoiding `"tabs"` and `"scripting"` (which are commonly blocked by enterprise `ExtensionSettings` policies).
 - **Trade-off / Future Note:** On the public Chrome Web Store, broad `host_permissions` displays a broader install prompt than `"tabs"`, and omitting `"scripting"` means Site Category classifies from `tab.url` + `tab.title` rather than scraping `<meta>`/OG/JSON-LD DOM tags. If an enterprise exception is added in the future (or for a public CWS build), we can switch back to `"tabs"` + optional `"scripting"`/`<all_urls>` for richer DOM metadata extraction.
+- **TODO (Non-HTTP(S) Duplicate Tab Prevention):** Because `"tabs"` permission is blocked by device policy on the current development machine, duplicate tab prevention currently only matches `http:` and `https:` tabs (`isEligibleUrl`). On a device where `"tabs"` is allowed:
+  1. Add `"tabs"` to `permissions` in `public/manifest.json` (and note users may need **"Allow access to file URLs"** in `chrome://extensions` for `file://` URL updates).
+  2. Update `getDuplicateUrlKey` in `src/shared/duplicates.ts` (plus specs & tests) to accept any parseable non-empty URL (`file://`, `chrome://`, `chrome-extension://`, `view-source:`, etc.) while excluding blank/new-tab pages (`chrome://newtab`, `about:blank`, `edge://newtab`, etc.) so opening a new tab does not auto-close itself.
 
 ## 5. MV3 Service Worker Persistence Invariants
 
