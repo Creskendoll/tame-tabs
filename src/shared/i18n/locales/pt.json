@@ -174,7 +174,7 @@
   "popup.autoPreventDuplicatesAria": "Prevenção de duplicatas",
   "popup.grouping": "Agrupando…",
   "popup.groupTabsNow": "Agrupar abas agora",
-  "popup.strategy": "Estratégia",
+  "popup.strategy": "Estratégia de agrupamento",
   "popup.currentWindow": "Janela atual",
   "popup.groupedSummary": "{grouped} agrupadas · {ungrouped} não agrupadas",
   "popup.groupedToast": "{tabs} abas agrupadas em {groups} grupos.",

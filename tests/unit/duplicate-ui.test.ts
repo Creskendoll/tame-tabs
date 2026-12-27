@@ -128,7 +128,9 @@ describe('popup auto-duplicate prevention toggle', () => {
     expect(html).toContain('aria-label="Auto-duplicate prevention"');
     expect(html).toMatch(/<input[^>]*aria-label="Auto-duplicate prevention"[^>]*checked=""/);
     expect(html.indexOf('Auto-Grouping')).toBeLessThan(html.indexOf('Auto-duplicate prevention'));
-    expect(html.indexOf('Auto-duplicate prevention')).toBeLessThan(html.indexOf('Strategy'));
+    expect(html.indexOf('Auto-duplicate prevention')).toBeLessThan(
+      html.indexOf('Grouping strategy'),
+    );
   });
 
   it('disables the toggle when master is off and hides live inputs while loading', () => {

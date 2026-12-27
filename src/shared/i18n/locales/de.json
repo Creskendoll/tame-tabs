@@ -174,7 +174,7 @@
   "popup.autoPreventDuplicatesAria": "Doppelte Tabs verhindern",
   "popup.grouping": "Wird gruppiert…",
   "popup.groupTabsNow": "Tabs jetzt gruppieren",
-  "popup.strategy": "Strategie",
+  "popup.strategy": "Gruppierungsstrategie",
   "popup.currentWindow": "Aktuelles Fenster",
   "popup.groupedSummary": "{grouped} gruppiert · {ungrouped} nicht gruppiert",
   "popup.groupedToast": "{tabs} Tabs in {groups} Gruppen gruppiert.",

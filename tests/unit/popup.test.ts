@@ -52,11 +52,76 @@ describe('CP2 popup UI', () => {
   it('renders quick controls safely without a chrome global', () => {
     const html = renderPopup();
     expect(html).toContain('Tidy Tabs');
-    expect(html).toContain('Enabled');
     expect(html).toContain('Auto-Grouping');
     expect(html).toContain('Auto-duplicate prevention');
     expect(html).toContain('Group Tabs Now');
     expect(html).toContain('Subdirectory');
+  });
+
+  it('renders the logo in the header in loaded and loading states', () => {
+    const loadedHtml = renderPopup();
+    const loadedHeader = loadedHtml.slice(
+      loadedHtml.indexOf('<header'),
+      loadedHtml.indexOf('</header>'),
+    );
+    expect(loadedHeader).toContain('<img');
+    expect(loadedHeader).toContain('src="/icons/icon.svg"');
+    expect(loadedHeader).toContain('alt=""');
+    expect(loadedHeader).toContain('width="24"');
+    expect(loadedHeader).toContain('height="24"');
+    expect(loadedHeader).toContain('h-6 w-6 shrink-0');
+
+    mockSettings.current = { ...mockSettings.current, loading: true };
+    const loadingHtml = renderPopup();
+    const loadingHeader = loadingHtml.slice(
+      loadingHtml.indexOf('<header'),
+      loadingHtml.indexOf('</header>'),
+    );
+    expect(loadingHeader).toContain('<img');
+    expect(loadingHeader).toContain('src="/icons/icon.svg"');
+    expect(loadingHeader).toContain('alt=""');
+  });
+
+  it('styles all three switches with toggle-primary and hides visible state text', () => {
+    const html = renderPopup();
+    expect(html.match(/class="toggle toggle-primary toggle-sm"/g)).toHaveLength(3);
+    expect(html).not.toContain('>Enabled<');
+    expect(html).not.toContain('>Disabled<');
+    expect(html).not.toContain('>ON<');
+    expect(html).not.toContain('>OFF<');
+  });
+
+  it('keeps aria-labels and adds state tooltips on all three switches', () => {
+    const html = renderPopup();
+    expect(html).toContain('aria-label="Master enabled"');
+    expect(html).toContain('aria-label="Auto-grouping"');
+    expect(html).toContain('aria-label="Auto-duplicate prevention"');
+    expect(html).toContain('title="Enabled"');
+    expect(html.match(/title="OFF"/g)).toHaveLength(2);
+
+    mockSettings.current = {
+      ...mockSettings.current,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        enabled: false,
+        autoGrouping: true,
+        autoPreventDuplicates: true,
+      },
+    };
+    const toggledHtml = renderPopup();
+    expect(toggledHtml).toContain('aria-label="Master enabled"');
+    expect(toggledHtml).toContain('title="Disabled"');
+    expect(toggledHtml).toContain('aria-label="Auto-grouping"');
+    expect(toggledHtml).toContain('aria-label="Auto-duplicate prevention"');
+    expect(toggledHtml.match(/title="ON"/g)).toHaveLength(2);
+  });
+
+  it('labels the strategy selector as Grouping strategy', () => {
+    const html = renderPopup();
+    expect(html).toContain('>Grouping strategy<');
+    expect(html).toContain('aria-label="Grouping strategy"');
+    expect(html).not.toContain('>Strategy<');
+    expect(html).not.toContain('aria-label="Strategy"');
   });
 
   it('renders the Advanced Settings gear icon in the header with no bottom text button', () => {
@@ -135,7 +200,7 @@ describe('CP2 popup UI', () => {
       settings: { ...DEFAULT_SETTINGS, enabled: false, autoGrouping: false },
     };
     const html = renderPopup();
-    expect(html).toContain('Disabled');
+    expect(html).toContain('title="Disabled"');
     expect(html.match(/disabled=""/g)).toHaveLength(3);
     expect(html).toMatch(/<input[^>]*aria-label="Auto-duplicate prevention"[^>]*disabled=""/);
     expect(html.match(/aria-pressed=/g)).toHaveLength(3);

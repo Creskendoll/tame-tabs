@@ -174,7 +174,7 @@
   "popup.autoPreventDuplicatesAria": "Prévention des doublons",
   "popup.grouping": "Regroupement…",
   "popup.groupTabsNow": "Regrouper les onglets",
-  "popup.strategy": "Stratégie",
+  "popup.strategy": "Stratégie de regroupement",
   "popup.currentWindow": "Fenêtre actuelle",
   "popup.groupedSummary": "{grouped} groupés · {ungrouped} non groupés",
   "popup.groupedToast": "{tabs} onglets regroupés dans {groups} groupes.",

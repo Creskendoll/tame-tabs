@@ -174,7 +174,7 @@
   "popup.autoPreventDuplicatesAria": "Prevención de duplicados",
   "popup.grouping": "Agrupando…",
   "popup.groupTabsNow": "Agrupar pestañas ahora",
-  "popup.strategy": "Estrategia",
+  "popup.strategy": "Estrategia de agrupación",
   "popup.currentWindow": "Ventana actual",
   "popup.groupedSummary": "{grouped} agrupadas · {ungrouped} sin agrupar",
   "popup.groupedToast": "{tabs} pestañas agrupadas en {groups} grupos.",
