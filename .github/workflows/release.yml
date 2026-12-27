@@ -48,8 +48,14 @@ jobs:
         id: version
         run: |
           VERSION=$(node -e "const fs=require('node:fs');const semver=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;const p=JSON.parse(fs.readFileSync('package.json','utf8'));const m=JSON.parse(fs.readFileSync('public/manifest.json','utf8'));if(!semver.test(p.version)||!semver.test(m.version))throw new Error('Non-SemVer version');if(p.version!==m.version)throw new Error('Version mismatch: '+p.version+' vs '+m.version);console.log(p.version);")
-          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+          STATUS=0
+          git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1 || STATUS=$?
+          if [ "$STATUS" -eq 0 ]; then
             echo "Tag v${VERSION} already exists on origin" >&2
+            exit 1
+          fi
+          if [ "$STATUS" -ne 2 ]; then
+            echo "Failed to check tag v${VERSION} on origin (git ls-remote exited ${STATUS})" >&2
             exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
@@ -110,6 +116,7 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
           SHA: ${{ needs.prepare.outputs.sha }}
           DRAFT: ${{ inputs.draft }}
