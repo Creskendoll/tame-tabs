@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleMessage, registerRouter } from '../../src/background/router';
 import { registerLifecycleListeners } from '../../src/background/lifecycle';
+import { withDuplicateLock } from '../../src/background/duplicates';
 import { SETTINGS_KEY } from '../../src/background/storage';
 import { DEFAULT_SETTINGS, type ExtensionSettings } from '../../src/shared/types';
 
@@ -10,12 +11,14 @@ interface FakeTab {
   id: number;
   windowId: number;
   url?: string;
+  pendingUrl?: string;
   title?: string;
   pinned: boolean;
   groupId: number;
   active: boolean;
   incognito: boolean;
   index: number;
+  windowType: string;
 }
 
 function createHarness(
@@ -47,22 +50,26 @@ function createHarness(
     id?: number;
     windowId?: number;
     url?: string;
+    pendingUrl?: string;
     title?: string;
     pinned?: boolean;
     groupId?: number;
     active?: boolean;
     incognito?: boolean;
+    windowType?: string;
   }): FakeTab {
     const tab: FakeTab = {
       id: input.id ?? nextTabId++,
       windowId: input.windowId ?? 1,
       url: input.url,
-      title: input.title ?? input.url ?? '',
+      pendingUrl: input.pendingUrl,
+      title: input.title ?? input.url ?? input.pendingUrl ?? '',
       pinned: input.pinned ?? false,
       groupId: input.groupId ?? -1,
       active: input.active ?? false,
       incognito: input.incognito ?? false,
       index: tabs.length,
+      windowType: input.windowType ?? 'normal',
     };
     tabs.push(tab);
     if (tab.id >= nextTabId) nextTabId = tab.id + 1;
@@ -119,6 +126,7 @@ function createHarness(
   >(async (query) => {
     return tabs
       .filter((tab) => query.windowId === undefined || tab.windowId === query.windowId)
+      .filter((tab) => query.windowType === undefined || tab.windowType === query.windowType)
       .filter((tab) => query.active === undefined || tab.active === query.active)
       .map(snapshot);
   });
@@ -389,6 +397,45 @@ describe('automatic duplicate prevention', () => {
     await h.flush();
 
     expect(h.getTabs()).toHaveLength(1);
+  });
+
+  it('deduplicates simultaneous pendingUrl opens so exactly one tab remains', async () => {
+    const h = setup({ enabled: true, autoPreventDuplicates: true });
+    h.addTab({ id: 1, windowId: 10, url: '', pendingUrl: 'https://foo.com/bar' });
+    h.addTab({ id: 2, windowId: 10, url: '', pendingUrl: 'https://foo.com/bar' });
+
+    await Promise.all([h.emitTabCreated(1), h.emitTabCreated(2)]);
+
+    expect(h.getTabs()).toHaveLength(1);
+    expect(h.removeTabs).toHaveBeenCalledTimes(1);
+  });
+
+  it('never closes a duplicate tab in a popup or app window', async () => {
+    for (const windowType of ['popup', 'app']) {
+      const h = setup({ enabled: true, autoPreventDuplicates: true });
+      h.addTab({ id: 1, windowId: 10, url: 'https://accounts.example.com/login' });
+      h.addTab({
+        id: 2,
+        windowId: 30,
+        url: 'https://accounts.example.com/login',
+        windowType,
+      });
+
+      await h.emitTabCreated(2);
+
+      expect(h.getTabs()).toHaveLength(2);
+      expect(h.removeTabs).not.toHaveBeenCalled();
+      expect(h.updateWindow).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps processing duplicate tasks after a rejected lock task', async () => {
+    await expect(
+      withDuplicateLock(async () => {
+        throw new Error('boom');
+      }),
+    ).rejects.toThrow('boom');
+    await expect(withDuplicateLock(async () => 'ok')).resolves.toBe('ok');
   });
 
   it('skips auto-grouping for a tab closed as a duplicate', async () => {

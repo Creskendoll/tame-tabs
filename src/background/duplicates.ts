@@ -2,6 +2,7 @@ import type { DeduplicateNowResult } from '../shared/messages';
 import {
   buildFragmentTargetUrl,
   findDuplicateMatch,
+  getTabUrl,
   isDuplicateEligibleUrl,
   planDeduplication,
 } from '../shared/duplicates';
@@ -12,7 +13,10 @@ let duplicateLock: Promise<unknown> = Promise.resolve();
 
 export function withDuplicateLock<T>(task: () => Promise<T>): Promise<T> {
   const next = duplicateLock.then(task, task);
-  duplicateLock = next;
+  duplicateLock = next.then(
+    () => undefined,
+    () => undefined,
+  );
   return next;
 }
 
@@ -28,16 +32,17 @@ export function handleDuplicateNavigation(tabId: number): Promise<boolean> {
       return false;
     }
     if (tab.pinned === true) return false;
-    const tabUrl = tab.pendingUrl || tab.url;
+    const tabUrl = getTabUrl(tab);
     if (!isDuplicateEligibleUrl(tabUrl)) return false;
 
     const allTabs = await chrome.tabs.query({ windowType: 'normal' });
+    if (!allTabs.some((candidate) => candidate.id === tabId)) return false;
     const existing = findDuplicateMatch({ ...tab, url: tabUrl }, allTabs);
     if (!existing || existing.id === undefined || typeof existing.windowId !== 'number') {
       return false;
     }
 
-    const targetUrl = buildFragmentTargetUrl(existing.url, tabUrl);
+    const targetUrl = buildFragmentTargetUrl(getTabUrl(existing), tabUrl);
     try {
       await chrome.tabs.remove(tabId);
     } catch {

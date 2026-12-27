@@ -10,10 +10,15 @@ const EXCLUDED_BROWSER_NEW_TAB_HOSTS: Record<string, Set<string>> = {
 export interface DuplicateTab {
   id?: number;
   url?: string;
+  pendingUrl?: string;
   windowId?: number;
   active?: boolean;
   pinned?: boolean;
   incognito?: boolean;
+}
+
+export function getTabUrl(tab: Pick<DuplicateTab, 'url' | 'pendingUrl'>): string | undefined {
+  return tab.pendingUrl || tab.url;
 }
 
 export function isDuplicateEligibleUrl(url: string | undefined | null): url is string {
@@ -70,7 +75,7 @@ export function findDuplicateMatch(
   allTabs: DuplicateTab[],
 ): DuplicateTab | null {
   if (navigatingTab.pinned === true || navigatingTab.id === undefined) return null;
-  const key = getDuplicateUrlKey(navigatingTab.url);
+  const key = getDuplicateUrlKey(getTabUrl(navigatingTab));
   if (!key) return null;
   const incognito = Boolean(navigatingTab.incognito);
   const candidates = allTabs.filter(
@@ -78,7 +83,7 @@ export function findDuplicateMatch(
       tab.id !== undefined &&
       tab.id !== navigatingTab.id &&
       Boolean(tab.incognito) === incognito &&
-      getDuplicateUrlKey(tab.url) === key,
+      getDuplicateUrlKey(getTabUrl(tab)) === key,
   );
   if (candidates.length === 0) return null;
   candidates.sort((left, right) => {
@@ -100,7 +105,7 @@ export function planDeduplication(
   const buckets = new Map<string, DuplicateTab[]>();
   for (const tab of allTabs) {
     if (tab.id === undefined) continue;
-    const key = getDuplicateUrlKey(tab.url);
+    const key = getDuplicateUrlKey(getTabUrl(tab));
     if (!key) continue;
     const bucketKey = `${Boolean(tab.incognito)}:${key}`;
     const bucket = buckets.get(bucketKey) ?? [];
