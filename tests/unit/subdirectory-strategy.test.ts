@@ -121,6 +121,45 @@ describe('Subdirectory grouping strategy', () => {
     });
   });
 
+  it('decodes percent-encoded path segments for display while keeping raw canonical keys', () => {
+    expect(extractPathSegments('/my%20docs/A%2FB/')).toEqual(['my%20docs', 'a%2fb']);
+
+    const spaces = planSubdirectoryGroups(
+      makeTabs(['https://example.com/my%20docs/1', 'https://example.com/my%20docs/2']),
+      { minTabsPerGroup: 2, respectSubdomains: false },
+    );
+    expect(spaces.groups).toHaveLength(1);
+    expect(spaces.groups[0]).toMatchObject({
+      groupKey: 'subdir:example.com/my%20docs',
+      title: 'Example • My docs',
+      pathSegment: 'My docs',
+    });
+
+    const malformed = planSubdirectoryGroups(
+      makeTabs(['https://example.com/100%ZZ/1', 'https://example.com/100%ZZ/2']),
+      { minTabsPerGroup: 2, respectSubdomains: false },
+    );
+    expect(malformed.groups).toHaveLength(1);
+    expect(malformed.groups[0]).toMatchObject({
+      groupKey: 'subdir:example.com/100%zz',
+      title: 'Example • 100%zz',
+      pathSegment: '100%zz',
+    });
+  });
+
+  it('preserves encoded slashes in canonical keys while decoding them for display', () => {
+    const plan = planSubdirectoryGroups(
+      makeTabs(['https://example.com/foo/a%2Fb/1', 'https://example.com/foo/a%2Fb/2']),
+      { minTabsPerGroup: 2, respectSubdomains: false },
+    );
+    expect(plan.groups).toHaveLength(1);
+    expect(plan.groups[0]).toMatchObject({
+      groupKey: 'subdir:example.com/foo/a%2fb',
+      title: 'Example • A/b',
+      pathSegment: 'A/b',
+    });
+  });
+
   it('supports respectSubdomains true and false', () => {
     const urls = [
       'https://foo.example.de',
@@ -180,6 +219,31 @@ describe('Subdirectory grouping strategy', () => {
       },
     );
     expect(custom.groups[0]?.title).toBe('Example.de / Foo (2)');
+  });
+
+  it('disambiguates colliding subdomains when respectSubdomains is true', () => {
+    const plan = planSubdirectoryGroups(
+      makeTabs([
+        'https://docs.google.com/a/1',
+        'https://docs.google.com/a/2',
+        'https://mail.google.com/b/1',
+        'https://mail.google.com/b/2',
+      ]),
+      { minTabsPerGroup: 2, respectSubdomains: true },
+    );
+    expect(byKey(plan.groups, 'subdir:docs.google.com/a')?.title).toBe('docs.Google • A');
+    expect(byKey(plan.groups, 'subdir:mail.google.com/b')?.title).toBe('mail.Google • B');
+
+    const merged = planSubdirectoryGroups(
+      makeTabs([
+        'https://docs.google.com/a/1',
+        'https://docs.google.com/a/2',
+        'https://mail.google.com/a/3',
+        'https://mail.google.com/a/4',
+      ]),
+      { minTabsPerGroup: 2, respectSubdomains: false },
+    );
+    expect(byKey(merged.groups, 'subdir:google.com/a')?.title).toBe('Google • A');
   });
 
   it('disambiguates same-window TLD collisions', () => {

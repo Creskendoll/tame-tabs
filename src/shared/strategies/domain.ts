@@ -1,7 +1,9 @@
 import {
+  applySubdomainDisambiguation,
   applyTldDisambiguation,
   formatDomainLabel,
   formatGroupName,
+  getSubdomainCollidingDomains,
   getTldCollidingDomains,
 } from '../naming';
 import { DEFAULT_SETTINGS, type GroupPlan, type NamingTemplates, type StrategyTab } from '../types';
@@ -51,11 +53,25 @@ export function planDomainGroups(tabs: StrategyTab[], options: DomainStrategyOpt
       tld: bucket.parsed.publicSuffix,
     })),
   );
+  const subdomainCollidingDomains = options.respectSubdomains
+    ? getSubdomainCollidingDomains(
+        qualifying.map((bucket) => ({
+          domain: formatDomainLabel(bucket.parsed),
+          subdomain: bucket.parsed.subdomain,
+        })),
+      )
+    : new Set<string>();
 
   const groups = qualifying.map((bucket) => {
     const label = formatDomainLabel(bucket.parsed);
     const tld = bucket.parsed.publicSuffix;
-    const domain = applyTldDisambiguation(label, tld, template, collidingDomains);
+    const tldDomain = applyTldDisambiguation(label, tld, template, collidingDomains);
+    const domain = applySubdomainDisambiguation(
+      tldDomain,
+      bucket.parsed.subdomain,
+      template,
+      subdomainCollidingDomains,
+    );
     const title = formatGroupName(
       template,
       {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applySubdomainDisambiguation,
   applyTldDisambiguation,
   formatGroupName,
+  getSubdomainCollidingDomains,
   getTldCollidingDomains,
 } from '../../src/shared/naming';
 import { assignGroupColor, fnv1a32 } from '../../src/shared/colors';
@@ -104,6 +106,91 @@ describe('tokenized naming formatter', () => {
       'Example.de',
     );
     expect(plan.groups.find((group) => group.groupKey === 'domain:asd.com')?.title).toBe('Asd');
+  });
+
+  it('prepends subdomains only for colliding domains when template omits {subdomain}', () => {
+    const colliding = getSubdomainCollidingDomains([
+      { domain: 'Google', subdomain: 'docs' },
+      { domain: 'google', subdomain: 'mail' },
+      { domain: 'Asd', subdomain: 'docs' },
+      { domain: 'Root', subdomain: '' },
+      { domain: 'root', subdomain: 'docs' },
+    ]);
+    expect([...colliding]).toEqual(['google', 'root']);
+    expect(applySubdomainDisambiguation('Google', 'docs', '{domain}', colliding)).toBe(
+      'docs.Google',
+    );
+    expect(applySubdomainDisambiguation('Google', 'mail', '{domain}', colliding)).toBe(
+      'mail.Google',
+    );
+    expect(applySubdomainDisambiguation('Asd', 'docs', '{domain}', colliding)).toBe('Asd');
+    expect(applySubdomainDisambiguation('Google', '', '{domain}', colliding)).toBe('Google');
+    expect(applySubdomainDisambiguation('Root', '', '{domain}', colliding)).toBe('Root');
+    expect(
+      applySubdomainDisambiguation('Google', 'docs', '{subdomain}{sep}{domain}', colliding),
+    ).toBe('Google');
+  });
+
+  it('combines subdomain and TLD collisions deterministically', () => {
+    const colliding = getSubdomainCollidingDomains([
+      { domain: 'Example', subdomain: 'docs' },
+      { domain: 'Example', subdomain: 'mail' },
+    ]);
+    expect(applySubdomainDisambiguation('Example.com', 'docs', '{domain}', colliding)).toBe(
+      'docs.Example.com',
+    );
+    expect(applySubdomainDisambiguation('Example.de', '', '{domain}', colliding)).toBe(
+      'Example.de',
+    );
+
+    const plan = planDomainGroups(
+      [
+        { tabId: 1, url: 'https://docs.example.com/a' },
+        { tabId: 2, url: 'https://docs.example.com/b' },
+        { tabId: 3, url: 'https://mail.example.com/a' },
+        { tabId: 4, url: 'https://mail.example.com/b' },
+        { tabId: 5, url: 'https://docs.example.de/a' },
+        { tabId: 6, url: 'https://docs.example.de/b' },
+      ],
+      { minTabsPerGroup: 2, respectSubdomains: true },
+    );
+    expect(plan.groups.find((group) => group.groupKey === 'domain:docs.example.com')?.title).toBe(
+      'docs.Example.com',
+    );
+    expect(plan.groups.find((group) => group.groupKey === 'domain:mail.example.com')?.title).toBe(
+      'mail.Example.com',
+    );
+    expect(plan.groups.find((group) => group.groupKey === 'domain:docs.example.de')?.title).toBe(
+      'docs.Example.de',
+    );
+  });
+
+  it('integrates subdomain disambiguation with domain plans and explicit {subdomain} templates', () => {
+    const tabs = [
+      { tabId: 1, url: 'https://docs.google.com/a' },
+      { tabId: 2, url: 'https://docs.google.com/b' },
+      { tabId: 3, url: 'https://mail.google.com/a' },
+      { tabId: 4, url: 'https://mail.google.com/b' },
+    ];
+    const plan = planDomainGroups(tabs, { minTabsPerGroup: 2, respectSubdomains: true });
+    expect(plan.groups.find((group) => group.groupKey === 'domain:docs.google.com')?.title).toBe(
+      'docs.Google',
+    );
+    expect(plan.groups.find((group) => group.groupKey === 'domain:mail.google.com')?.title).toBe(
+      'mail.Google',
+    );
+
+    const explicit = planDomainGroups(tabs, {
+      minTabsPerGroup: 2,
+      respectSubdomains: true,
+      naming: { domain: '{subdomain}{sep}{domain}', separator: ' • ' },
+    });
+    expect(
+      explicit.groups.find((group) => group.groupKey === 'domain:docs.google.com')?.title,
+    ).toBe('docs • Google');
+    expect(
+      explicit.groups.find((group) => group.groupKey === 'domain:mail.google.com')?.title,
+    ).toBe('mail • Google');
   });
 });
 
