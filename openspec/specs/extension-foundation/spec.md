@@ -32,14 +32,16 @@ The repository SHALL provide npm scripts `lint` (`oxlint`), `format:check` (`oxf
 - **THEN** every command exits with code `0`
 
 ### Requirement: GitHub Actions CI/CD workflows
-The repository SHALL define two workflows on `ubuntu-latest`:
-1. `.github/workflows/verify.yml` triggered on `push` and `pull_request`, running `pnpm install --frozen-lockfile --ignore-scripts`, `lint`, `format:check`, `typecheck`, and `test`.
-2. `.github/workflows/build.yml` triggered on `push` to `main` only, running `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm run build`, zipping `dist/`, and uploading the archive via `actions/upload-artifact`.
+The repository SHALL define four workflows on `ubuntu-latest`:
+1. `verify.yml` on `push`/`pull_request` (lint, format, typecheck, test, build, manifest check).
+2. `build.yml` on `push` to `main` (builds `dist/` and uploads `tame-tabs.zip`).
+3. `version-bump.yml` on `workflow_dispatch` (SemVer version bump).
+4. `release.yml` on `workflow_dispatch` (commit-targeted GitHub Release and Chrome Web Store v2 publish).
 
 #### Scenario: PR triggers verification without artifact upload
 - **WHEN** a pull request is opened or updated
-- **THEN** `verify.yml` runs with `--ignore-scripts` and validates lint, format, typecheck, and tests
-- **AND** `build.yml` does not run until merged to `main`
+- **THEN** `verify.yml` runs with `--ignore-scripts` and validates lint, format, typecheck, tests, and the Chrome Web Store manifest
+- **AND** `build.yml`, `version-bump.yml`, and `release.yml` do not run automatically on pull requests
 
 ### Requirement: Automated README screenshots via Playwright
 The repository SHALL include `scripts/capture-screenshots.ts` (invoked via `pnpm run screenshots`) that launches Chromium with the built `dist/` extension loaded and captures deterministic PNG screenshots into `docs/screenshots/` (`popup.png`, `options-strategy.png`, `options-grouped-tabs.png`, `options-themes-playful.png`) referenced by `README.md`.
