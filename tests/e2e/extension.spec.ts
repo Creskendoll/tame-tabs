@@ -24,6 +24,62 @@ interface BackgroundResponseShape<T> {
 let context: BrowserContext;
 let userDataDir: string;
 let extensionId: string;
+const externalFontRequests: string[] = [];
+
+async function expectComfortaaLoaded(page: Page): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => getComputedStyle(document.body).fontFamily))
+    .toContain('Comfortaa');
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].some(
+      (face) => face.family.replace(/['"]/g, '') === 'Comfortaa' && face.status === 'loaded',
+    );
+  });
+  expect(loaded).toBe(true);
+}
+
+async function expectStrategyButtonsContained(page: Page): Promise<void> {
+  const group = page.locator('[role="group"]').first();
+  const layout = await group.evaluate((element) => {
+    const groupRect = element.getBoundingClientRect();
+    const buttons = [...element.querySelectorAll('button')];
+    return {
+      count: buttons.length,
+      documentOverflowX:
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      groupScrollOverflowX: element.scrollWidth - element.clientWidth,
+      buttons: buttons.map((button) => {
+        const rect = button.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const textRect = range.getBoundingClientRect();
+        return {
+          label: (button.textContent ?? '').trim(),
+          horizontalOverflow: button.scrollWidth - button.clientWidth,
+          verticalOverflow: button.scrollHeight - button.clientHeight,
+          outsideGroupX: rect.left < groupRect.left - 1 || rect.right > groupRect.right + 1,
+          outsideGroupY: rect.top < groupRect.top - 1 || rect.bottom > groupRect.bottom + 1,
+          textOutsideButton:
+            textRect.left < rect.left - 1 ||
+            textRect.right > rect.right + 1 ||
+            textRect.top < rect.top - 1 ||
+            textRect.bottom > rect.bottom + 1,
+        };
+      }),
+    };
+  });
+  expect(layout.count).toBe(3);
+  expect(layout.documentOverflowX).toBeLessThanOrEqual(0);
+  expect(layout.groupScrollOverflowX).toBeLessThanOrEqual(1);
+  for (const button of layout.buttons) {
+    expect(button.horizontalOverflow, `${button.label} horizontal overflow`).toBeLessThanOrEqual(1);
+    expect(button.verticalOverflow, `${button.label} vertical overflow`).toBeLessThanOrEqual(1);
+    expect(button.outsideGroupX, `${button.label} outside group horizontally`).toBe(false);
+    expect(button.outsideGroupY, `${button.label} outside group vertically`).toBe(false);
+    expect(button.textOutsideButton, `${button.label} text outside button`).toBe(false);
+  }
+}
 
 async function sendMessage<T>(page: Page, request: unknown): Promise<BackgroundResponseShape<T>> {
   return page.evaluate(async (payload) => {
@@ -77,6 +133,12 @@ test.beforeAll(async () => {
     ],
   });
 
+  context.on('request', (request) => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) {
+      externalFontRequests.push(request.url());
+    }
+  });
+
   await context.route(/^https?:\/\//, async (route) => {
     const url = route.request().url();
     const title = SAMPLE_PAGES[url] ?? 'Sample page';
@@ -108,6 +170,18 @@ test('popup renders and quick controls work', async () => {
   await expect(page.getByText('Current window', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Keyboard Shortcuts', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Group Tabs Now' })).toBeEnabled();
+  await expectComfortaaLoaded(page);
+  expect(externalFontRequests).toEqual([]);
+
+  const header = page.locator('header');
+  const logo = header.locator('img');
+  await expect(logo).toHaveAttribute('src', /icons\/icon\.svg$/);
+  await expect(logo).toHaveAttribute('alt', '');
+  await expect(logo).toBeVisible();
+
+  await expect(page.getByText('Grouping strategy', { exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Grouping strategy' })).toBeVisible();
+  await expect(page.getByText('Strategy', { exact: true })).toHaveCount(0);
 
   const subdirectoryButton = page.getByRole('button', { name: 'Subdirectory', exact: true });
   const domainButton = page.getByRole('button', { name: 'Base Domain', exact: true });
@@ -117,11 +191,14 @@ test('popup renders and quick controls work', async () => {
     buttonLabels.indexOf('Subdirectory'),
   );
   expect(buttonLabels).not.toContain('Advanced Settings');
-  const header = page.locator('header');
   const settingsButton = header.getByRole('button', { name: 'Advanced Settings' });
   await expect(settingsButton).toBeVisible();
   await expect(settingsButton).toHaveAttribute('title', 'Advanced Settings');
   await expect(settingsButton.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+
+  const strategyGroup = page.getByRole('group', { name: 'Grouping strategy' });
+  await expect(strategyGroup.locator('button')).toHaveCount(3);
+  await expectStrategyButtonsContained(page);
 
   await expect(subdirectoryButton).toHaveAttribute('aria-pressed', 'true');
   await domainButton.click();
@@ -135,35 +212,60 @@ test('popup renders and quick controls work', async () => {
   await expect(categoryButton).toHaveAttribute('aria-pressed', 'false');
 
   const masterToggle = page.getByLabel('Master enabled');
+  const autoGroupingToggle = page.getByLabel('Auto-grouping');
+  const autoPreventToggle = page.getByLabel('Auto-duplicate prevention');
+  for (const toggle of [masterToggle, autoGroupingToggle, autoPreventToggle]) {
+    await expect(toggle).toHaveClass(/toggle-primary/);
+  }
+  for (const status of ['Enabled', 'Disabled', 'ON', 'OFF']) {
+    await expect(page.getByText(status, { exact: true })).toHaveCount(0);
+  }
+
   await expect(masterToggle).toBeChecked();
+  await expect(masterToggle).toHaveAttribute('title', 'Enabled');
+  await expect(autoGroupingToggle).toHaveAttribute('title', 'OFF');
+  await expect(autoPreventToggle).toHaveAttribute('title', 'OFF');
+
   await masterToggle.click();
-  await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Auto-grouping')).toBeDisabled();
+  await expect(masterToggle).not.toBeChecked();
+  await expect(masterToggle).toHaveAttribute('title', 'Disabled');
+  await expect(page.getByText('Disabled', { exact: true })).toHaveCount(0);
+  await expect(autoGroupingToggle).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Group Tabs Now' })).toBeDisabled();
 
   await masterToggle.click();
-  await expect(page.getByText('Enabled', { exact: true })).toBeVisible();
-  const autoGroupingToggle = page.getByLabel('Auto-grouping');
-  const autoGroupingRow = page.locator('label', { has: autoGroupingToggle });
+  await expect(masterToggle).toBeChecked();
+  await expect(masterToggle).toHaveAttribute('title', 'Enabled');
+  await expect(page.getByText('Enabled', { exact: true })).toHaveCount(0);
   await expect(autoGroupingToggle).toBeEnabled();
   await expect(autoGroupingToggle).not.toBeChecked();
-  await expect(autoGroupingRow.getByText('OFF', { exact: true })).toBeVisible();
+  await expect(autoGroupingToggle).toHaveAttribute('title', 'OFF');
+
+  await autoPreventToggle.click();
+  await expect(autoPreventToggle).toBeChecked();
+  await expect(autoPreventToggle).toHaveAttribute('title', 'ON');
+  await expect(page.getByText('ON', { exact: true })).toHaveCount(0);
+  await autoPreventToggle.click();
+  await expect(autoPreventToggle).not.toBeChecked();
+  await expect(autoPreventToggle).toHaveAttribute('title', 'OFF');
+  await expect(page.getByText('OFF', { exact: true })).toHaveCount(0);
 
   await autoGroupingToggle.click();
   await expect(autoGroupingToggle).toBeChecked();
-  await expect(autoGroupingRow.getByText('ON', { exact: true })).toBeVisible();
+  await expect(autoGroupingToggle).toHaveAttribute('title', 'ON');
+  await expect(page.getByText('ON', { exact: true })).toHaveCount(0);
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
   await expect(page.getByLabel('Auto-grouping')).toBeChecked();
-  await expect(autoGroupingRow.getByText('ON', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Auto-grouping')).toHaveAttribute('title', 'ON');
 
   await page.getByLabel('Auto-grouping').click();
   await expect(page.getByLabel('Auto-grouping')).not.toBeChecked();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
   await expect(page.getByLabel('Auto-grouping')).not.toBeChecked();
-  await expect(autoGroupingRow.getByText('OFF', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Auto-grouping')).toHaveAttribute('title', 'OFF');
 
   const groupNowButton = page.getByRole('button', { name: 'Group Tabs Now' });
   await groupNowButton.click();
@@ -180,9 +282,30 @@ test('popup renders and quick controls work', async () => {
   await page.close();
 });
 
+test('popup strategy selector stays contained in every locale', async () => {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 340, height: 640 });
+  await page.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+
+  for (const locale of ['en-US', 'de', 'fr', 'tr', 'it', 'es', 'pt']) {
+    await sendMessage(page, { type: 'UPDATE_SETTINGS', patch: { locale } });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+    await expect(page.locator('[role="group"] button')).toHaveCount(3);
+    await expectComfortaaLoaded(page);
+    await expectStrategyButtonsContained(page);
+  }
+
+  await sendMessage(page, { type: 'UPDATE_SETTINGS', patch: { locale: 'en-US' } });
+  await page.close();
+});
+
 test('options renders sticky header, strategy-scoped sections, and live theme and locale updates', async () => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/src/options/index.html`);
+  await expectComfortaaLoaded(page);
+  expect(externalFontRequests).toEqual([]);
 
   const header = page.locator('header');
   await expect(header).toBeVisible();

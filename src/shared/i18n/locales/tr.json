@@ -174,7 +174,7 @@
   "popup.autoPreventDuplicatesAria": "Yinelenen sekmeleri önle",
   "popup.grouping": "Gruplanıyor…",
   "popup.groupTabsNow": "Sekmeleri Şimdi Grupla",
-  "popup.strategy": "Strateji",
+  "popup.strategy": "Gruplama stratejisi",
   "popup.currentWindow": "Geçerli pencere",
   "popup.groupedSummary": "{grouped} gruplandı · {ungrouped} gruplanmadı",
   "popup.groupedToast": "{tabs} sekme {groups} grup içinde gruplandı.",

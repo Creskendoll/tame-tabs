@@ -174,7 +174,7 @@
   "popup.autoPreventDuplicatesAria": "Prevenzione schede duplicate",
   "popup.grouping": "Raggruppamento…",
   "popup.groupTabsNow": "Raggruppa le schede ora",
-  "popup.strategy": "Strategia",
+  "popup.strategy": "Strategia di raggruppamento",
   "popup.currentWindow": "Finestra corrente",
   "popup.groupedSummary": "{grouped} raggruppate · {ungrouped} non raggruppate",
   "popup.groupedToast": "{tabs} schede raggruppate in {groups} gruppi.",

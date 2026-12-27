@@ -22,6 +22,10 @@ export default function App() {
   const { settings, loading, error: settingsError, updateSettings } = useSettings();
   const { t } = useI18n();
   useTheme(settings.theme);
+  const logoUrl =
+    typeof chrome !== 'undefined' && chrome.runtime?.getURL
+      ? chrome.runtime.getURL('icons/icon.svg')
+      : '/icons/icon.svg';
   const [grouping, setGrouping] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
@@ -63,7 +67,10 @@ export default function App() {
     return (
       <main className="w-[340px] space-y-3 bg-base-100 p-4 text-base-content" aria-busy="true">
         <header className="flex items-center justify-between">
-          <h1 className="text-xl font-bold">{t('app.name')}</h1>
+          <div className="flex items-center gap-2">
+            <img src={logoUrl} alt="" width={24} height={24} className="h-6 w-6 shrink-0" />
+            <h1 className="text-xl font-bold">{t('app.name')}</h1>
+          </div>
         </header>
         <p className="text-sm opacity-70" role="status">
           {t('common.loading')}
@@ -75,7 +82,10 @@ export default function App() {
   return (
     <main className="w-[340px] space-y-3 bg-base-100 p-4 text-base-content">
       <header className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">{t('app.name')}</h1>
+        <div className="flex items-center gap-2">
+          <img src={logoUrl} alt="" width={24} height={24} className="h-6 w-6 shrink-0" />
+          <h1 className="text-xl font-bold">{t('app.name')}</h1>
+        </div>
         <button
           type="button"
           className="btn btn-ghost btn-sm btn-square"
@@ -104,13 +114,11 @@ export default function App() {
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">{t('popup.extension')}</span>
             <label className="flex items-center gap-2">
-              <span className="text-sm font-semibold">
-                {settings.enabled ? t('common.enabled') : t('common.disabled')}
-              </span>
               <input
                 type="checkbox"
                 className="toggle toggle-primary toggle-sm"
                 aria-label={t('popup.masterEnabledAria')}
+                title={settings.enabled ? t('common.enabled') : t('common.disabled')}
                 checked={settings.enabled}
                 onChange={(event) => void updateSettings({ enabled: event.target.checked })}
               />
@@ -120,13 +128,11 @@ export default function App() {
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">{t('popup.autoGrouping')}</span>
             <label className="flex items-center gap-2">
-              <span className="text-sm font-semibold">
-                {settings.autoGrouping ? t('common.on') : t('common.off')}
-              </span>
               <input
                 type="checkbox"
-                className="toggle toggle-sm"
+                className="toggle toggle-primary toggle-sm"
                 aria-label={t('popup.autoGroupingAria')}
+                title={settings.autoGrouping ? t('common.on') : t('common.off')}
                 checked={settings.autoGrouping}
                 disabled={!settings.enabled}
                 onChange={(event) => void updateSettings({ autoGrouping: event.target.checked })}
@@ -137,13 +143,11 @@ export default function App() {
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">{t('popup.autoPreventDuplicates')}</span>
             <label className="flex items-center gap-2">
-              <span className="text-sm font-semibold">
-                {settings.autoPreventDuplicates ? t('common.on') : t('common.off')}
-              </span>
               <input
                 type="checkbox"
-                className="toggle toggle-sm"
+                className="toggle toggle-primary toggle-sm"
                 aria-label={t('popup.autoPreventDuplicatesAria')}
+                title={settings.autoPreventDuplicates ? t('common.on') : t('common.off')}
                 checked={settings.autoPreventDuplicates}
                 disabled={!settings.enabled}
                 onChange={(event) =>
@@ -164,7 +168,7 @@ export default function App() {
               <button
                 key={strategy}
                 type="button"
-                className={`btn btn-xs join-item flex-1 cursor-pointer ${
+                className={`btn btn-xs join-item h-auto min-h-6 flex-1 cursor-pointer whitespace-normal break-words px-1 py-1 leading-tight text-balance ${
                   active ? 'btn-primary' : 'btn-ghost'
                 }`}
                 aria-pressed={active}
