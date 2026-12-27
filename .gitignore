@@ -159,3 +159,6 @@ vite.config.ts.timestamp-*
 
 # Local agent specs and issues
 .scratch/
+
+# macOS
+.DS_Store
