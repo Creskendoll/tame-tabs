@@ -6,17 +6,27 @@ Define the Extension Popup quick controls and the full-page Options Advanced Set
 ## Requirements
 
 ### Requirement: Extension Popup quick controls
-Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with Master Enabled, Auto-Grouping, and Auto-Duplicate Prevention toggles, an interactive strategy selector, a Group Tabs Now button with feedback toast, and an Advanced Settings gear icon button. It SHALL wait for settings hydration before rendering live toggles and omit duplicate strategy badges and `"Current window"` summaries.
+Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Tidy Tabs logo beside the title, an Advanced Settings gear icon button, primary-colored toggles for Extension, Auto-Grouping, and Auto-Duplicate Prevention (no visible status text; state exposed via checkbox semantics and hover tooltips), a `"Grouping strategy"` selector, and a Group Tabs Now button with feedback toast. It SHALL wait for settings hydration before rendering live toggles.
+
+#### Scenario: Popup header displays Tidy Tabs logo alongside the title
+- **WHEN** the user opens `src/popup/index.html`
+- **THEN** the popup header renders the Tidy Tabs SVG logo (`icons/icon.svg`, decorative `alt=""`) beside the `"Tidy Tabs"` heading and the Advanced Settings gear icon button
+
+#### Scenario: Popup toggles use primary styling with tooltip state and no visible status text
+- **WHEN** the popup finishes loading settings
+- **THEN** all three switches (Extension, Auto-Grouping, Auto-Duplicate Prevention) use DaisyUI primary toggle styling (`toggle-primary`)
+- **AND** no visible `"Enabled"`, `"Disabled"`, `"ON"`, or `"OFF"` status text is rendered beside the switches
+- **AND** each switch exposes its purpose via `aria-label`, its boolean state via native checkbox semantics, and its current localized state (`Enabled`/`Disabled` or `ON`/`OFF`) via a `title` hover tooltip
 
 #### Scenario: Popup reflects disabled master state
 - **WHEN** `tt_settings.enabled === false`
 - **THEN** the Auto-Grouping toggle, Auto-Duplicate Prevention toggle, and Group Tabs Now button are disabled
-- **AND** the strategy selector and Advanced Settings button remain clickable
+- **AND** the master switch tooltip reflects `"Disabled"` while the strategy selector and Advanced Settings button remain clickable
 
 #### Scenario: User switches strategy directly from the popup
-- **WHEN** the user selects `"Base Domain"` in the popup strategy selector
-- **THEN** the popup sends `UPDATE_SETTINGS` with `{ strategy: 'domain' }`
-- **AND** the strategy is shown once in the popup without a duplicate header badge
+- **WHEN** the user opens the popup and selects `"Base Domain"` in the `"Grouping strategy"` selector
+- **THEN** the selector label and accessible group name read `"Grouping strategy"` (localized in all supported locales) rather than `"Strategy"`
+- **AND** the popup sends `UPDATE_SETTINGS` with `{ strategy: 'domain' }` without a duplicate header badge
 
 #### Scenario: Popup displays keyboard shortcuts without Current window summary
 - **WHEN** the popup opens
