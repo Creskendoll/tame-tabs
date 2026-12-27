@@ -110,28 +110,13 @@ export default function StrategySection() {
           })}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="flex flex-col gap-2">
-            <span className="text-sm font-medium">{t('strategy.minTabsLabel')}</span>
-            <input
-              type="number"
-              min={2}
-              step={1}
-              className="input input-bordered w-full"
-              value={settings.minTabsPerGroup}
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                if (Number.isInteger(value) && value >= 2) {
-                  void updateSettings({ minTabsPerGroup: value });
-                }
-              }}
-            />
-            <span className="text-xs opacity-60">{t('strategy.minTabsHint')}</span>
-          </label>
-
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">{t('popup.autoGrouping')}</span>
-            <label className="flex cursor-pointer items-center gap-3">
+        <div className="divide-y divide-base-300 rounded-box border border-base-300">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+            <span className="min-w-0 text-sm font-medium">{t('popup.autoGrouping')}</span>
+            <label className="flex cursor-pointer items-center gap-2.5">
+              <span className="text-xs opacity-60">
+                {settings.autoGrouping ? t('common.on') : t('common.off')}
+              </span>
               <input
                 type="checkbox"
                 className="toggle toggle-primary"
@@ -140,16 +125,41 @@ export default function StrategySection() {
                 disabled={!settings.enabled}
                 onChange={(event) => void updateSettings({ autoGrouping: event.target.checked })}
               />
-              <span className="text-sm">
-                {settings.autoGrouping ? t('common.on') : t('common.off')}
-              </span>
             </label>
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+            <label htmlFor="strategy-min-tabs" className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-sm font-medium">{t('strategy.minTabsLabel')}</span>
+              <span className="text-xs opacity-60">{t('strategy.minTabsHint')}</span>
+            </label>
+            <input
+              id="strategy-min-tabs"
+              type="number"
+              min={2}
+              step={1}
+              className="input input-bordered input-sm w-20 text-center"
+              value={settings.minTabsPerGroup}
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                if (Number.isInteger(value) && value >= 2) {
+                  void updateSettings({ minTabsPerGroup: value });
+                }
+              }}
+            />
+          </div>
+
           {settings.strategy !== 'category' ? (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">{t('strategy.respectSubdomains')}</span>
-              <label className="flex cursor-pointer items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-sm font-medium">{t('strategy.respectSubdomains')}</span>
+                <span className="text-xs opacity-60">
+                  {settings.respectSubdomains
+                    ? t('strategy.respectSubdomainsOn')
+                    : t('strategy.respectSubdomainsOff')}
+                </span>
+              </div>
+              <label className="cursor-pointer">
                 <input
                   type="checkbox"
                   className="toggle toggle-primary"
@@ -159,45 +169,39 @@ export default function StrategySection() {
                     void updateSettings({ respectSubdomains: event.target.checked })
                   }
                 />
-                <span className="text-sm">
-                  {settings.respectSubdomains
-                    ? t('strategy.respectSubdomainsOn')
-                    : t('strategy.respectSubdomainsOff')}
-                </span>
               </label>
             </div>
           ) : null}
-        </div>
 
-        <div className="flex flex-col gap-3">
-          <h3 className="font-medium">{t('strategy.colorMode')}</h3>
-          <div className="flex flex-wrap gap-2">
-            {COLOR_MODES.map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                aria-pressed={settings.colorMode === mode.id}
-                className={`btn btn-sm ${
-                  settings.colorMode === mode.id ? 'btn-primary' : 'btn-outline'
-                }`}
-                onClick={() => void updateSettings({ colorMode: mode.id })}
-              >
-                {t(mode.labelKey)}
-              </button>
-            ))}
-          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+            <span className="min-w-0 text-sm font-medium">{t('strategy.colorMode')}</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="join" role="group" aria-label={t('strategy.colorMode')}>
+                {COLOR_MODES.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    aria-pressed={settings.colorMode === mode.id}
+                    className={`join-item btn btn-sm ${
+                      settings.colorMode === mode.id ? 'btn-primary' : 'btn-outline'
+                    }`}
+                    onClick={() => void updateSettings({ colorMode: mode.id })}
+                  >
+                    {t(mode.labelKey)}
+                  </button>
+                ))}
+              </div>
 
-          {settings.colorMode === 'fixed' ? (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm opacity-70">{t('strategy.fixedColor')}</span>
-              <ColorPicker
-                value={settings.fixedColor}
-                onChange={(color) => void updateSettings({ fixedColor: color })}
-                ariaLabel={t('strategy.fixedColorAria')}
-                showLabel
-              />
+              {settings.colorMode === 'fixed' ? (
+                <ColorPicker
+                  value={settings.fixedColor}
+                  onChange={(color) => void updateSettings({ fixedColor: color })}
+                  ariaLabel={t('strategy.fixedColorAria')}
+                  showLabel
+                />
+              ) : null}
             </div>
-          ) : null}
+          </div>
         </div>
       </div>
     </section>
