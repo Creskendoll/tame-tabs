@@ -2,7 +2,7 @@
 
 ## 1. Checkpoint 1 — Shared Contracts, Pure Duplicate Engine & Manifest Command
 
-- [ ] 1.1 Add `autoPreventDuplicates` setting, `DEDUPLICATE_NOW` message contract, `deduplicate-tabs-now` manifest command, and pure duplicate matching/planning module (`src/shared/duplicates.ts`) with unit tests (`tests/unit/duplicates.test.ts`).
+- [x] 1.1 Add `autoPreventDuplicates` setting, `DEDUPLICATE_NOW` message contract, `deduplicate-tabs-now` manifest command, and pure duplicate matching/planning module (`src/shared/duplicates.ts`) with unit tests (`tests/unit/duplicates.test.ts`).
   - **blockedBy:** none
   - **ownedFiles:** `public/manifest.json`, `src/shared/types.ts`, `src/shared/messages.ts`, `src/shared/duplicates.ts`, `src/background/storage.ts`, `tests/unit/duplicates.test.ts`
   - **verify:** `pnpm run typecheck && pnpm run test tests/unit/duplicates.test.ts`
@@ -14,7 +14,7 @@
 
 ## 2. Checkpoint 2 — Background Duplicate Executor, Lifecycle & Router (Track A)
 
-- [ ] 2.1 Implement serialized background duplicate prevention & bulk deduplication (`src/background/duplicates.ts`), wire tab lifecycle & shortcut command (`src/background/lifecycle.ts`), and wire `DEDUPLICATE_NOW` + toggle-ON immediate deduplication (`src/background/router.ts`), with unit tests (`tests/unit/duplicate-lifecycle.test.ts`).
+- [x] 2.1 Implement serialized background duplicate prevention & bulk deduplication (`src/background/duplicates.ts`), wire tab lifecycle & shortcut command (`src/background/lifecycle.ts`), and wire `DEDUPLICATE_NOW` + toggle-ON immediate deduplication (`src/background/router.ts`), with unit tests (`tests/unit/duplicate-lifecycle.test.ts`).
   - **blockedBy:** 1.1
   - **ownedFiles:** `src/background/duplicates.ts`, `src/background/lifecycle.ts`, `src/background/router.ts`, `tests/unit/duplicate-lifecycle.test.ts`
   - **verify:** `pnpm run typecheck && pnpm run test tests/unit/duplicate-lifecycle.test.ts tests/unit/lifecycle.test.ts`
@@ -26,7 +26,7 @@
 
 ## 3. Checkpoint 2 — Popup, Options Duplicate Tabs Section & i18n (Track B, parallel with Track A)
 
-- [ ] 3.1 Add localized strings across all 8 locales, add the Auto-duplicate prevention toggle to the Popup, and add the dedicated `DuplicateTabsSection` (always visible with top-bar nav link) to Options, with unit tests (`tests/unit/duplicate-ui.test.ts`).
+- [x] 3.1 Add localized strings across all 8 locales, add the Auto-duplicate prevention toggle to the Popup, and add the dedicated `DuplicateTabsSection` (always visible with top-bar nav link) to Options, with unit tests (`tests/unit/duplicate-ui.test.ts`).
   - **blockedBy:** 1.1
   - **ownedFiles:** `src/shared/i18n/locales/en-US.json`, `src/shared/i18n/locales/en-GB.json`, `src/shared/i18n/locales/de.json`, `src/shared/i18n/locales/fr.json`, `src/shared/i18n/locales/tr.json`, `src/shared/i18n/locales/it.json`, `src/shared/i18n/locales/es.json`, `src/shared/i18n/locales/pt.json`, `src/popup/App.tsx`, `src/options/App.tsx`, `src/options/sections/DuplicateTabsSection.tsx`, `tests/unit/duplicate-ui.test.ts`
   - **verify:** `pnpm run typecheck && pnpm run test tests/unit/duplicate-ui.test.ts tests/unit/popup.test.ts tests/unit/i18n.test.ts`
@@ -38,7 +38,7 @@
 
 ## 4. Checkpoint 3 — Integration, E2E Verification & Build Gate
 
-- [ ] 4.1 Extend Playwright E2E tests (`tests/e2e/extension.spec.ts`) to cover duplicate tab prevention (popup toggle, Options Duplicate tabs section across strategies, auto-close on duplicate navigation, and query-vs-fragment behavior) and verify full quality gates.
+- [x] 4.1 Extend Playwright E2E tests (`tests/e2e/extension.spec.ts`) to cover duplicate tab prevention (popup toggle, Options Duplicate tabs section across strategies, auto-close on duplicate navigation, and query-vs-fragment behavior) and verify full quality gates.
   - **blockedBy:** 2.1, 3.1
   - **ownedFiles:** `tests/e2e/extension.spec.ts`
   - **verify:** `openspec validate --all --strict && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run test:e2e`

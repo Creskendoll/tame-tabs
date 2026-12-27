@@ -34,6 +34,10 @@ export interface GroupNowResult {
   groupedTabCount: number;
 }
 
+export interface DeduplicateNowResult {
+  closedCount: number;
+}
+
 export interface ShortcutInfo {
   name: string;
   description: string;
@@ -44,6 +48,7 @@ export type BackgroundRequest =
   | { type: 'GET_SETTINGS' }
   | { type: 'UPDATE_SETTINGS'; patch: Partial<ExtensionSettings> }
   | { type: 'GROUP_NOW'; windowId?: number }
+  | { type: 'DEDUPLICATE_NOW' }
   | { type: 'GET_WINDOW_SNAPSHOT'; windowId?: number }
   | { type: 'RENAME_MANAGED_GROUP'; groupId: number; title: string }
   | { type: 'RECOLOR_MANAGED_GROUP'; groupId: number; color: ChromeGroupColor }

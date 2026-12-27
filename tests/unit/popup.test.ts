@@ -54,6 +54,7 @@ describe('CP2 popup UI', () => {
     expect(html).toContain('Tidy Tabs');
     expect(html).toContain('Enabled');
     expect(html).toContain('Auto-Grouping');
+    expect(html).toContain('Auto-duplicate prevention');
     expect(html).toContain('Group Tabs Now');
     expect(html).toContain('Subdirectory');
   });
@@ -135,7 +136,8 @@ describe('CP2 popup UI', () => {
     };
     const html = renderPopup();
     expect(html).toContain('Disabled');
-    expect(html.match(/disabled=""/g)).toHaveLength(2);
+    expect(html.match(/disabled=""/g)).toHaveLength(3);
+    expect(html).toMatch(/<input[^>]*aria-label="Auto-duplicate prevention"[^>]*disabled=""/);
     expect(html.match(/aria-pressed=/g)).toHaveLength(3);
     const headerHtml = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
     expect(headerHtml).toContain('aria-label="Advanced Settings"');

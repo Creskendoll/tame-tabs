@@ -32,6 +32,22 @@ async function sendMessage<T>(page: Page, request: unknown): Promise<BackgroundR
   }, request) as Promise<BackgroundResponseShape<T>>;
 }
 
+async function listTabUrls(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const api = (globalThis as unknown as { chrome: typeof chrome }).chrome;
+    const tabs = await api.tabs.query({});
+    return tabs.map((tab) => tab.url ?? tab.pendingUrl ?? '');
+  });
+}
+
+async function createTab(page: Page, url: string): Promise<number | null> {
+  return page.evaluate(async (targetUrl) => {
+    const api = (globalThis as unknown as { chrome: typeof chrome }).chrome;
+    const tab = await api.tabs.create({ url: targetUrl });
+    return tab.id ?? null;
+  }, url);
+}
+
 async function openSampleTabs(page: Page, urls: string[]): Promise<number> {
   const windowId = await page.evaluate(async () => {
     const api = (globalThis as unknown as { chrome: typeof chrome }).chrome;
@@ -128,25 +144,26 @@ test('popup renders and quick controls work', async () => {
   await masterToggle.click();
   await expect(page.getByText('Enabled', { exact: true })).toBeVisible();
   const autoGroupingToggle = page.getByLabel('Auto-grouping');
+  const autoGroupingRow = page.locator('label', { has: autoGroupingToggle });
   await expect(autoGroupingToggle).toBeEnabled();
   await expect(autoGroupingToggle).not.toBeChecked();
-  await expect(page.getByText('OFF', { exact: true })).toBeVisible();
+  await expect(autoGroupingRow.getByText('OFF', { exact: true })).toBeVisible();
 
   await autoGroupingToggle.click();
   await expect(autoGroupingToggle).toBeChecked();
-  await expect(page.getByText('ON', { exact: true })).toBeVisible();
+  await expect(autoGroupingRow.getByText('ON', { exact: true })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
   await expect(page.getByLabel('Auto-grouping')).toBeChecked();
-  await expect(page.getByText('ON', { exact: true })).toBeVisible();
+  await expect(autoGroupingRow.getByText('ON', { exact: true })).toBeVisible();
 
   await page.getByLabel('Auto-grouping').click();
   await expect(page.getByLabel('Auto-grouping')).not.toBeChecked();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
   await expect(page.getByLabel('Auto-grouping')).not.toBeChecked();
-  await expect(page.getByText('OFF', { exact: true })).toBeVisible();
+  await expect(autoGroupingRow.getByText('OFF', { exact: true })).toBeVisible();
 
   const groupNowButton = page.getByRole('button', { name: 'Group Tabs Now' });
   await groupNowButton.click();
@@ -376,4 +393,123 @@ test('groups sample tabs via the background message router', async () => {
   expect(groups.every((group) => group.managedByTidyTabs)).toBe(true);
   expect(groups.reduce((total, group) => total + group.tabs.length, 0)).toBe(5);
   await page.close();
+});
+
+test('duplicate tabs controls appear in options across strategies and popup toggle works', async () => {
+  const optionsPage = await context.newPage();
+  await optionsPage.goto(`chrome-extension://${extensionId}/src/options/index.html`);
+  await sendMessage(optionsPage, {
+    type: 'UPDATE_SETTINGS',
+    patch: {
+      enabled: true,
+      autoGrouping: false,
+      autoPreventDuplicates: false,
+      strategy: 'subdirectory',
+      locale: 'en-US',
+      theme: 'light',
+    },
+  });
+
+  const header = optionsPage.locator('header');
+  const duplicatesSection = optionsPage.locator('#duplicates');
+  await expect(header.locator('a[href="#duplicates"]')).toBeVisible();
+  await expect(duplicatesSection).toBeVisible();
+  await expect(duplicatesSection.getByRole('heading', { name: 'Duplicate tabs' })).toBeVisible();
+
+  const strategyGroup = optionsPage
+    .locator('#strategy')
+    .getByRole('group', { name: 'Grouping strategy' });
+  for (const name of ['Subdirectory', 'Base Domain', 'Site Category', 'Subdirectory']) {
+    await strategyGroup.getByRole('button', { name, exact: true }).click();
+    await expect(duplicatesSection).toBeVisible();
+    await expect(header.locator('a[href="#duplicates"]')).toBeVisible();
+  }
+
+  const optionsToggle = duplicatesSection.getByLabel('Auto-duplicate prevention');
+  await expect(optionsToggle).toBeEnabled();
+  await expect(optionsToggle).not.toBeChecked();
+  await optionsToggle.click();
+  await expect(optionsToggle).toBeChecked();
+  await expect
+    .poll(async () => {
+      const response = await sendMessage<ExtensionSettings>(optionsPage, { type: 'GET_SETTINGS' });
+      return response.data?.autoPreventDuplicates;
+    })
+    .toBe(true);
+
+  await duplicatesSection.getByRole('button', { name: 'Close duplicates now' }).click();
+  await expect(duplicatesSection.getByRole('status')).toContainText('No duplicate tabs found.');
+  await expect(duplicatesSection.locator('.alert-info')).toBeVisible();
+
+  const popupPage = await context.newPage();
+  await popupPage.setViewportSize({ width: 340, height: 640 });
+  await popupPage.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  await expect(popupPage.getByRole('heading', { name: 'Tidy Tabs' })).toBeVisible();
+  const popupToggle = popupPage.getByLabel('Auto-duplicate prevention');
+  await expect(popupToggle).toBeVisible();
+  await expect(popupToggle).toBeEnabled();
+  await expect(popupToggle).toBeChecked();
+
+  const masterToggle = popupPage.getByLabel('Master enabled');
+  await masterToggle.click();
+  await expect(popupToggle).toBeDisabled();
+  await masterToggle.click();
+  await expect(popupToggle).toBeEnabled();
+
+  await popupToggle.click();
+  await expect(popupToggle).not.toBeChecked();
+  await expect
+    .poll(async () => {
+      const response = await sendMessage<ExtensionSettings>(popupPage, { type: 'GET_SETTINGS' });
+      return response.data?.autoPreventDuplicates;
+    })
+    .toBe(false);
+  await popupPage.close();
+  await optionsPage.close();
+});
+
+test('auto-closes duplicate navigations across windows and respects query vs fragment', async () => {
+  const control = await context.newPage();
+  await control.goto(`chrome-extension://${extensionId}/src/options/index.html`);
+  await sendMessage(control, {
+    type: 'UPDATE_SETTINGS',
+    patch: {
+      enabled: true,
+      autoGrouping: false,
+      autoPreventDuplicates: true,
+      locale: 'en-US',
+    },
+  });
+
+  const baseUrl = 'https://dup.example.com/page?baz=1';
+  const original = await context.newPage();
+  await original.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+
+  const fragmentDuplicateId = await createTab(control, `${baseUrl}#section`);
+  expect(fragmentDuplicateId).not.toBeNull();
+  await expect.poll(() => original.url()).toBe(`${baseUrl}#section`);
+  await expect
+    .poll(async () => (await listTabUrls(control)).filter((url) => url.startsWith(baseUrl)))
+    .toEqual([`${baseUrl}#section`]);
+
+  const plainDuplicateId = await createTab(control, baseUrl);
+  expect(plainDuplicateId).not.toBeNull();
+  await expect
+    .poll(async () => (await listTabUrls(control)).filter((url) => url.startsWith(baseUrl)))
+    .toEqual([`${baseUrl}#section`]);
+
+  const otherQuery = await context.newPage();
+  await otherQuery.goto('https://dup.example.com/page?baz=2', { waitUntil: 'domcontentloaded' });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(otherQuery.isClosed()).toBe(false);
+  expect(otherQuery.url()).toBe('https://dup.example.com/page?baz=2');
+  expect(await listTabUrls(control)).toContain('https://dup.example.com/page?baz=2');
+
+  await sendMessage(control, {
+    type: 'UPDATE_SETTINGS',
+    patch: { autoPreventDuplicates: false },
+  });
+  for (const page of [original, otherQuery, control]) {
+    if (!page.isClosed()) await page.close();
+  }
 });

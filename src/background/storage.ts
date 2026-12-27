@@ -35,6 +35,7 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
     ...DEFAULT_SETTINGS,
     ...input,
     schemaVersion: 1,
+    autoPreventDuplicates: input.autoPreventDuplicates === true,
     theme,
     minTabsPerGroup,
     naming,
