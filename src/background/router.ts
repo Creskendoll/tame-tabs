@@ -8,6 +8,7 @@ import {
   overrideAiCacheEntry,
 } from './ai/cache';
 import type { CategoryAiProvider } from './ai/provider';
+import { deduplicateAllWindowsNow } from './duplicates';
 import {
   dissolveSmallManagedGroups,
   getAiProvider,
@@ -109,6 +110,13 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           ) {
             await groupAllWindowsNow();
           }
+          if (
+            patch.autoPreventDuplicates === true &&
+            !previous.autoPreventDuplicates &&
+            settings.enabled
+          ) {
+            await deduplicateAllWindowsNow();
+          }
           if (patch.naming !== undefined || patch.locale !== undefined) {
             await refreshManagedGroupTitles(settings);
           }
@@ -132,6 +140,16 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           };
         }
         return groupWindowNow(windowId);
+      }
+      case 'DEDUPLICATE_NOW': {
+        const settings = await getSettings();
+        if (!settings.enabled) {
+          return {
+            ok: false,
+            error: { code: 'EXTENSION_DISABLED', message: 'Tidy Tabs is disabled.' },
+          };
+        }
+        return { ok: true, data: await deduplicateAllWindowsNow() };
       }
       case 'GET_WINDOW_SNAPSHOT': {
         const windowId = await resolveWindowId(request.windowId);

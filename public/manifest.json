@@ -34,6 +34,10 @@
     "toggle-auto-grouping": {
       "suggested_key": { "default": "Alt+Shift+A" },
       "description": "Toggle automatic tab grouping"
+    },
+    "deduplicate-tabs-now": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "Close duplicate tabs across open windows"
     }
   }
 }

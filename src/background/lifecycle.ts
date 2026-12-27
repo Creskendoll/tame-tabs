@@ -1,3 +1,5 @@
+import { isEligibleUrl } from '../shared/url';
+import { deduplicateAllWindowsNow, handleDuplicateNavigation } from './duplicates';
 import {
   groupAllWindowsNow,
   groupWindowNow,
@@ -27,16 +29,31 @@ export async function handleCommand(command: string): Promise<void> {
     const nextAutoGrouping = !settings.autoGrouping;
     await updateSettings({ autoGrouping: nextAutoGrouping });
     if (nextAutoGrouping) await groupAllWindowsNow();
+    return;
+  }
+  if (command === 'deduplicate-tabs-now') {
+    const settings = await getSettings();
+    if (!settings.enabled) return;
+    await deduplicateAllWindowsNow();
   }
 }
 
 export function registerLifecycleListeners(): void {
+  chrome.tabs.onCreated?.addListener((tab) => {
+    if (tab.id === undefined) return;
+    if (!isEligibleUrl(tab.pendingUrl || tab.url)) return;
+    void handleDuplicateNavigation(tab.id).catch((error) =>
+      reportError('tab creation handler', error),
+    );
+  });
+
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.url === undefined && changeInfo.status !== 'complete') return;
     if (typeof tab.windowId !== 'number') return;
-    void handleTabNavigation(tab.windowId, tabId).catch((error) =>
-      reportError('tab update handler', error),
-    );
+    void (async () => {
+      const closed = await handleDuplicateNavigation(tabId);
+      if (!closed) await handleTabNavigation(tab.windowId, tabId);
+    })().catch((error) => reportError('tab update handler', error));
   });
 
   chrome.tabs.onRemoved.addListener((_tabId, removeInfo) => {

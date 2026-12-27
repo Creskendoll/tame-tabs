@@ -2,6 +2,7 @@ import { useI18n } from '../ui/useI18n';
 import { useSettings } from '../ui/useSettings';
 import { useTheme } from '../ui/theme';
 import DomainRulesSection from './sections/DomainRulesSection';
+import DuplicateTabsSection from './sections/DuplicateTabsSection';
 import GroupedTabsSection from './sections/GroupedTabsSection';
 import LocalAiSection from './sections/LocalAiSection';
 import NamingTemplatesSection from './sections/NamingTemplatesSection';
@@ -28,6 +29,7 @@ export default function App() {
           { href: '#local-ai', label: t('nav.localAi') },
         ]
       : []),
+    { href: '#duplicates', label: t('nav.duplicates') },
     { href: '#grouped-tabs', label: t('nav.groupedTabs') },
     { href: '#preferences', label: t('nav.preferences') },
   ];
@@ -57,6 +59,7 @@ export default function App() {
         <NamingTemplatesSection />
         {showCategoryOnly ? <DomainRulesSection /> : null}
         {showCategoryOnly ? <LocalAiSection /> : null}
+        <DuplicateTabsSection />
         <GroupedTabsSection />
         <PreferencesSection />
       </main>

@@ -133,6 +133,25 @@ export default function App() {
               />
             </label>
           </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium">{t('popup.autoPreventDuplicates')}</span>
+            <label className="flex items-center gap-2">
+              <span className="text-sm font-semibold">
+                {settings.autoPreventDuplicates ? t('common.on') : t('common.off')}
+              </span>
+              <input
+                type="checkbox"
+                className="toggle toggle-sm"
+                aria-label={t('popup.autoPreventDuplicatesAria')}
+                checked={settings.autoPreventDuplicates}
+                disabled={!settings.enabled}
+                onChange={(event) =>
+                  void updateSettings({ autoPreventDuplicates: event.target.checked })
+                }
+              />
+            </label>
+          </div>
         </div>
       </div>
 

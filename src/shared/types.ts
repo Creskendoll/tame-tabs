@@ -66,6 +66,7 @@ export interface ExtensionSettings {
   schemaVersion: 1;
   enabled: boolean;
   autoGrouping: boolean;
+  autoPreventDuplicates: boolean;
   strategy: GroupingStrategy;
   /** Minimum tabs required to form or keep a group. Integer >= 2. Default: 2. */
   minTabsPerGroup: number;
@@ -88,6 +89,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   schemaVersion: 1,
   enabled: true,
   autoGrouping: false,
+  autoPreventDuplicates: false,
   strategy: 'subdirectory',
   minTabsPerGroup: 2,
   respectSubdomains: false,

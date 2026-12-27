@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildFragmentTargetUrl,
+  findDuplicateMatch,
+  getDuplicateUrlKey,
+  getNormalizedFragment,
+  planDeduplication,
+  type DuplicateTab,
+} from '../../src/shared/duplicates';
+
+describe('duplicate URL identity', () => {
+  it('keeps query strings distinct and strips fragments', () => {
+    expect(getDuplicateUrlKey('https://foo.com/bar?baz=1')).toBe('https://foo.com/bar?baz=1');
+    expect(getDuplicateUrlKey('https://foo.com/bar?baz=2')).toBe('https://foo.com/bar?baz=2');
+    expect(getDuplicateUrlKey('https://foo.com/bar?baz=1#section')).toBe(
+      'https://foo.com/bar?baz=1',
+    );
+    expect(getDuplicateUrlKey('https://foo.com/bar?baz=1#section')).toBe(
+      getDuplicateUrlKey('https://foo.com/bar?baz=1'),
+    );
+  });
+
+  it('ignores non-HTTP(S) and invalid URLs', () => {
+    expect(getDuplicateUrlKey('chrome://extensions')).toBeNull();
+    expect(getDuplicateUrlKey('file:///tmp/page.html')).toBeNull();
+    expect(getDuplicateUrlKey('about:blank')).toBeNull();
+    expect(getDuplicateUrlKey('')).toBeNull();
+    expect(getDuplicateUrlKey(undefined)).toBeNull();
+    expect(getDuplicateUrlKey(null)).toBeNull();
+    expect(getDuplicateUrlKey('not a url')).toBeNull();
+  });
+
+  it('normalizes fragments and treats bare # as empty', () => {
+    expect(getNormalizedFragment('https://foo.com/bar#section')).toBe('#section');
+    expect(getNormalizedFragment('https://foo.com/bar#')).toBe('');
+    expect(getNormalizedFragment('https://foo.com/bar')).toBe('');
+    expect(getNormalizedFragment('not a url')).toBe('');
+  });
+
+  it('builds a fragment target URL only when the incoming fragment differs', () => {
+    expect(
+      buildFragmentTargetUrl('https://foo.com/bar?baz=1', 'https://foo.com/bar?baz=1#section'),
+    ).toBe('https://foo.com/bar?baz=1#section');
+    expect(
+      buildFragmentTargetUrl('https://foo.com/bar?baz=1#intro', 'https://foo.com/bar?baz=1#intro'),
+    ).toBeNull();
+    expect(
+      buildFragmentTargetUrl(
+        'https://foo.com/bar?baz=1#intro',
+        'https://foo.com/bar?baz=1#section',
+      ),
+    ).toBe('https://foo.com/bar?baz=1#section');
+    expect(
+      buildFragmentTargetUrl('https://foo.com/bar?baz=1#intro', 'https://foo.com/bar?baz=1'),
+    ).toBeNull();
+    expect(
+      buildFragmentTargetUrl('https://foo.com/bar?baz=1', 'https://foo.com/bar?baz=1#'),
+    ).toBeNull();
+    expect(buildFragmentTargetUrl('chrome://extensions', 'chrome://extensions#x')).toBeNull();
+  });
+});
+
+describe('automatic duplicate matching', () => {
+  const base: DuplicateTab = {
+    id: 2,
+    windowId: 20,
+    url: 'https://foo.com/bar?baz=1',
+    pinned: false,
+    incognito: false,
+  };
+
+  it('matches different fragments of the same query URL', () => {
+    const match = findDuplicateMatch({ ...base, url: 'https://foo.com/bar?baz=1#section' }, [
+      { id: 1, windowId: 10, url: 'https://foo.com/bar?baz=1' },
+      base,
+    ]);
+    expect(match?.id).toBe(1);
+  });
+
+  it('does not match different query strings', () => {
+    const match = findDuplicateMatch({ ...base, url: 'https://foo.com/bar?baz=2' }, [
+      { id: 1, windowId: 10, url: 'https://foo.com/bar?baz=1' },
+    ]);
+    expect(match).toBeNull();
+  });
+
+  it('never closes a pinned navigating tab', () => {
+    const match = findDuplicateMatch({ ...base, pinned: true }, [
+      { id: 1, windowId: 10, url: 'https://foo.com/bar?baz=1' },
+    ]);
+    expect(match).toBeNull();
+  });
+
+  it('prefers pinned, then same window, then lowest id', () => {
+    expect(
+      findDuplicateMatch(base, [
+        { id: 1, windowId: 20, url: 'https://foo.com/bar?baz=1' },
+        { id: 9, windowId: 10, url: 'https://foo.com/bar?baz=1', pinned: true },
+      ])?.id,
+    ).toBe(9);
+    expect(
+      findDuplicateMatch(base, [
+        { id: 1, windowId: 10, url: 'https://foo.com/bar?baz=1' },
+        { id: 7, windowId: 20, url: 'https://foo.com/bar?baz=1' },
+      ])?.id,
+    ).toBe(7);
+    expect(
+      findDuplicateMatch(base, [
+        { id: 8, windowId: 10, url: 'https://foo.com/bar?baz=1' },
+        { id: 3, windowId: 10, url: 'https://foo.com/bar?baz=1' },
+      ])?.id,
+    ).toBe(3);
+  });
+
+  it('isolates incognito and regular windows', () => {
+    const regular = { id: 1, windowId: 10, url: 'https://foo.com/bar?baz=1', incognito: false };
+    const incognito = { id: 2, windowId: 20, url: 'https://foo.com/bar?baz=1', incognito: true };
+    expect(findDuplicateMatch({ ...base, id: 3 }, [regular])?.id).toBe(1);
+    expect(findDuplicateMatch({ ...base, id: 3, incognito: true }, [regular])).toBeNull();
+    expect(findDuplicateMatch({ ...base, id: 3 }, [incognito])).toBeNull();
+  });
+
+  it('ignores ineligible URLs and self', () => {
+    expect(
+      findDuplicateMatch({ ...base, url: 'chrome://extensions' }, [
+        { id: 1, windowId: 10, url: 'chrome://extensions' },
+      ]),
+    ).toBeNull();
+    expect(
+      findDuplicateMatch(base, [{ id: 2, windowId: 20, url: 'https://foo.com/bar?baz=1' }]),
+    ).toBeNull();
+  });
+});
+
+describe('bulk deduplication planning', () => {
+  it('returns nothing when only query strings differ', () => {
+    expect(
+      planDeduplication(
+        [
+          { id: 1, windowId: 1, url: 'https://foo.com/bar?baz=1', active: true },
+          { id: 2, windowId: 1, url: 'https://foo.com/bar?baz=2' },
+        ],
+        1,
+      ),
+    ).toEqual([]);
+  });
+
+  it('keeps the active tab in the focused window, then any active tab, then the oldest tab', () => {
+    expect(
+      planDeduplication(
+        [
+          { id: 10, windowId: 1, url: 'https://foo.com/bar?x=1', active: true },
+          { id: 11, windowId: 1, url: 'https://foo.com/bar?x=1#top' },
+          { id: 20, windowId: 2, url: 'https://foo.com/bar?x=1' },
+        ],
+        1,
+      ).sort((a, b) => a - b),
+    ).toEqual([11, 20]);
+
+    expect(
+      planDeduplication(
+        [
+          { id: 1, windowId: 1, url: 'https://foo.com/bar' },
+          { id: 2, windowId: 2, url: 'https://foo.com/bar' },
+          { id: 3, windowId: 3, url: 'https://foo.com/bar', active: true },
+          { id: 4, windowId: 4, url: 'https://foo.com/bar', active: true },
+        ],
+        4,
+      ).sort((a, b) => a - b),
+    ).toEqual([1, 2, 3]);
+
+    expect(
+      planDeduplication(
+        [
+          { id: 5, windowId: 1, url: 'https://foo.com/bar' },
+          { id: 2, windowId: 2, url: 'https://foo.com/bar' },
+        ],
+        9,
+      ).sort((a, b) => a - b),
+    ).toEqual([5]);
+  });
+
+  it('always keeps pinned tabs and closes all unpinned duplicates', () => {
+    expect(
+      planDeduplication(
+        [
+          { id: 1, windowId: 1, url: 'https://foo.com/bar', pinned: true },
+          { id: 2, windowId: 1, url: 'https://foo.com/bar', active: true },
+          { id: 3, windowId: 2, url: 'https://foo.com/bar' },
+        ],
+        1,
+      ).sort((a, b) => a - b),
+    ).toEqual([2, 3]);
+  });
+
+  it('isolates incognito buckets and ignores non-HTTP(S) URLs', () => {
+    expect(
+      planDeduplication(
+        [
+          { id: 1, windowId: 1, url: 'https://foo.com/bar', incognito: false },
+          { id: 2, windowId: 2, url: 'https://foo.com/bar', incognito: true },
+          { id: 3, windowId: 1, url: 'chrome://extensions' },
+          { id: 4, windowId: 1, url: 'chrome://extensions' },
+        ],
+        1,
+      ),
+    ).toEqual([]);
+
+    expect(
+      planDeduplication(
+        [
+          { id: 1, windowId: 1, url: 'https://foo.com/bar', incognito: false },
+          { id: 2, windowId: 1, url: 'https://foo.com/bar', incognito: false },
+          { id: 3, windowId: 2, url: 'https://foo.com/bar', incognito: true },
+          { id: 4, windowId: 2, url: 'https://foo.com/bar', incognito: true },
+        ],
+        1,
+      ).sort((a, b) => a - b),
+    ).toEqual([2, 4]);
+  });
+});
