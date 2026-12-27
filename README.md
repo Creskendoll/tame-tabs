@@ -19,6 +19,7 @@ A lightweight Chrome extension that keeps your tabs in order by turning related 
 - **Tokenized naming templates**: customize titles with `{domain}`, `{tld}`, `{subdomain}`, `{pathSegment}`, `{category}`, `{count}`, and `{sep}`, plus live previews, automatic TLD disambiguation for colliding domains, and instant managed-group title refresh on edit.
 - **Domain overrides & custom categories**: map any domain to a category (applies across every strategy), add your own color-coded categories, customize built-in category colors, and cascade-delete safely.
 - **Currently Grouped Tabs**: recolor, rename (inline with debounced save), reset, ungroup, dissolve, or focus tabs in Tidy Tabs–managed groups while user-created groups stay read-only.
+- **Duplicate tab prevention**: automatically close newly opened or navigated duplicate tabs across open windows, focus the existing tab (scrolling in place to `#fragment` differences while keeping distinct query strings separate), or deduplicate on demand.
 - **Optional Local AI**: disabled by default; uses Chrome Built-in AI (Prompt API) when available, caches classifications locally per domain, and lets you override or clear results.
 - **7 languages**: English, German, French, Turkish, Italian, Spanish, and Portuguese — with automatic browser-language detection and `en-US` fallback.
 - **3 DaisyUI themes**: System, Light (`cupcake`), and Dark (`dim`), applied live to both the popup and options page.
@@ -44,6 +45,7 @@ Requirements: a Chromium-based browser with Manifest V3 support (Chrome 120+ rec
 |---|---|
 | Group tabs in the current window now | `Alt+Shift+G` |
 | Toggle automatic tab grouping | `Alt+Shift+A` |
+| Close duplicate tabs across open windows | `Alt+Shift+D` |
 
 View or change shortcuts at any time from **Options → Preferences → Configure in Chrome**, which opens `chrome://extensions/shortcuts`.
 
@@ -71,6 +73,7 @@ pnpm run screenshots   # Capture docs/screenshots/*.png
 
 ## Documentation
 
+- [Privacy Policy](PRIVACY.md)
 - [Architecture](docs/architecture.md)
 - [Data contracts](docs/data-contracts.md)
 - [Dependencies & supply-chain policy](docs/dependencies.md)

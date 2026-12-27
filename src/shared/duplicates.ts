@@ -1,4 +1,11 @@
-import { isEligibleUrl } from './url';
+const EXCLUDED_ABOUT_PATHS = new Set(['blank', 'newtab', 'srcdoc']);
+const EXCLUDED_BROWSER_NEW_TAB_HOSTS: Record<string, Set<string>> = {
+  'chrome:': new Set(['newtab', 'new-tab-page', 'new-tab-page-third-party']),
+  'edge:': new Set(['newtab']),
+  'brave:': new Set(['newtab']),
+  'vivaldi:': new Set(['newtab']),
+  'opera:': new Set(['startpage']),
+};
 
 export interface DuplicateTab {
   id?: number;
@@ -9,9 +16,28 @@ export interface DuplicateTab {
   incognito?: boolean;
 }
 
+export function isDuplicateEligibleUrl(url: string | undefined | null): url is string {
+  if (typeof url !== 'string' || url.length === 0) return false;
+  try {
+    const parsed = new URL(url);
+    const protocol = parsed.protocol.toLowerCase();
+    if (protocol === 'about:') {
+      return !EXCLUDED_ABOUT_PATHS.has(parsed.pathname.toLowerCase());
+    }
+    const excludedHosts = EXCLUDED_BROWSER_NEW_TAB_HOSTS[protocol];
+    if (excludedHosts && excludedHosts.has(parsed.hostname.toLowerCase())) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function getDuplicateUrlKey(url: string | undefined | null): string | null {
-  if (!isEligibleUrl(url)) return null;
+  if (!isDuplicateEligibleUrl(url)) return null;
   const parsed = new URL(url);
+  if (parsed.pathname === '' && parsed.hostname.length > 0) parsed.pathname = '/';
   parsed.hash = '';
   return parsed.toString();
 }
@@ -30,7 +56,7 @@ export function buildFragmentTargetUrl(
   existingUrl: string | undefined | null,
   incomingUrl: string | undefined | null,
 ): string | null {
-  if (!isEligibleUrl(existingUrl)) return null;
+  if (!isDuplicateEligibleUrl(existingUrl)) return null;
   const incomingHash = getNormalizedFragment(incomingUrl);
   const existingHash = getNormalizedFragment(existingUrl);
   if (incomingHash.length === 0 || incomingHash === existingHash) return null;

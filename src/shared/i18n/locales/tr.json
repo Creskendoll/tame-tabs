@@ -155,7 +155,7 @@
   "shortcuts.toggle-auto-grouping": "Otomatik sekme gruplamayı aç/kapat",
   "shortcuts.deduplicate-tabs-now": "Açık pencerelerdeki yinelenen sekmeleri kapat",
   "duplicates.title": "Yinelenen sekmeler",
-  "duplicates.subtitle": "Yinelenen HTTP/HTTPS sekmelerini açık pencereler genelinde otomatik kapatın ve parçalara atlayın.",
+  "duplicates.subtitle": "Yinelenen sekmeleri açık pencereler genelinde otomatik kapatın ve parçalara atlayın.",
   "duplicates.autoPreventLabel": "Yinelenen sekmeleri önle",
   "duplicates.autoPreventHint": "Yeni bir kopya kapatıldığında mevcut sekme odaklanır; parçalara yerinde kaydırılır.",
   "duplicates.closeNow": "Yinelenen sekmeleri şimdi kapat",

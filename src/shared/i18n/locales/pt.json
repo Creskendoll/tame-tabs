@@ -155,7 +155,7 @@
   "shortcuts.toggle-auto-grouping": "Alternar agrupamento automático de abas",
   "shortcuts.deduplicate-tabs-now": "Fechar abas duplicadas nas janelas abertas",
   "duplicates.title": "Abas duplicadas",
-  "duplicates.subtitle": "Feche automaticamente abas HTTP/HTTPS duplicadas nas janelas abertas e pule para fragmentos.",
+  "duplicates.subtitle": "Feche automaticamente abas duplicadas nas janelas abertas e pule para fragmentos.",
   "duplicates.autoPreventLabel": "Prevenção de duplicatas",
   "duplicates.autoPreventHint": "Ao fechar uma duplicata, a aba existente é focada; fragmentos rolam no lugar.",
   "duplicates.closeNow": "Fechar duplicatas agora",

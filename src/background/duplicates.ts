@@ -2,9 +2,9 @@ import type { DeduplicateNowResult } from '../shared/messages';
 import {
   buildFragmentTargetUrl,
   findDuplicateMatch,
+  isDuplicateEligibleUrl,
   planDeduplication,
 } from '../shared/duplicates';
-import { isEligibleUrl } from '../shared/url';
 import { resolveWindowId } from './executor';
 import { getSettings } from './storage';
 
@@ -29,7 +29,7 @@ export function handleDuplicateNavigation(tabId: number): Promise<boolean> {
     }
     if (tab.pinned === true) return false;
     const tabUrl = tab.pendingUrl || tab.url;
-    if (!isEligibleUrl(tabUrl)) return false;
+    if (!isDuplicateEligibleUrl(tabUrl)) return false;
 
     const allTabs = await chrome.tabs.query({ windowType: 'normal' });
     const existing = findDuplicateMatch({ ...tab, url: tabUrl }, allTabs);

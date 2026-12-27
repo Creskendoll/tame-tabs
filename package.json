@@ -1,6 +1,6 @@
 {
   "name": "tidy-tabs",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
+    "build:store": "TIDY_TABS_MANIFEST_VARIANT=store vite build",
+    "build:dev": "TIDY_TABS_MANIFEST_VARIANT=no-tabs vite build",
     "test:e2e": "playwright test",
     "screenshots": "node --experimental-strip-types scripts/capture-screenshots.ts"
   },

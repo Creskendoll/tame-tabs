@@ -155,7 +155,7 @@
   "shortcuts.toggle-auto-grouping": "Basculer le regroupement automatique des onglets",
   "shortcuts.deduplicate-tabs-now": "Fermer les onglets en double dans les fenêtres ouvertes",
   "duplicates.title": "Onglets en double",
-  "duplicates.subtitle": "Fermer automatiquement les onglets HTTP/HTTPS en double dans les fenêtres ouvertes et accéder aux fragments.",
+  "duplicates.subtitle": "Fermer automatiquement les onglets en double dans les fenêtres ouvertes et accéder aux fragments.",
   "duplicates.autoPreventLabel": "Prévention des doublons",
   "duplicates.autoPreventHint": "La fermeture d'un doublon active l'onglet existant ; les fragments défilent sur place.",
   "duplicates.closeNow": "Fermer les doublons maintenant",

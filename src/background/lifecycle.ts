@@ -1,4 +1,4 @@
-import { isEligibleUrl } from '../shared/url';
+import { isDuplicateEligibleUrl } from '../shared/duplicates';
 import { deduplicateAllWindowsNow, handleDuplicateNavigation } from './duplicates';
 import {
   groupAllWindowsNow,
@@ -41,7 +41,7 @@ export async function handleCommand(command: string): Promise<void> {
 export function registerLifecycleListeners(): void {
   chrome.tabs.onCreated?.addListener((tab) => {
     if (tab.id === undefined) return;
-    if (!isEligibleUrl(tab.pendingUrl || tab.url)) return;
+    if (!isDuplicateEligibleUrl(tab.pendingUrl || tab.url)) return;
     void handleDuplicateNavigation(tab.id).catch((error) =>
       reportError('tab creation handler', error),
     );

@@ -20,10 +20,19 @@ describe('duplicate URL identity', () => {
     );
   });
 
-  it('ignores non-HTTP(S) and invalid URLs', () => {
-    expect(getDuplicateUrlKey('chrome://extensions')).toBeNull();
-    expect(getDuplicateUrlKey('file:///tmp/page.html')).toBeNull();
+  it('accepts non-HTTP(S) URLs and ignores blank/new-tab or invalid URLs', () => {
+    expect(getDuplicateUrlKey('chrome://extensions')).toBe('chrome://extensions/');
+    expect(getDuplicateUrlKey('chrome://extensions/#details')).toBe('chrome://extensions/');
+    expect(getDuplicateUrlKey('file:///tmp/page.html')).toBe('file:///tmp/page.html');
+    expect(getDuplicateUrlKey('file:///tmp/page.html#section')).toBe('file:///tmp/page.html');
+    expect(getDuplicateUrlKey('chrome-extension://abc123/src/options/index.html#strategy')).toBe(
+      'chrome-extension://abc123/src/options/index.html',
+    );
+    expect(getDuplicateUrlKey('chrome://newtab')).toBeNull();
+    expect(getDuplicateUrlKey('chrome://new-tab-page/')).toBeNull();
+    expect(getDuplicateUrlKey('edge://newtab/')).toBeNull();
     expect(getDuplicateUrlKey('about:blank')).toBeNull();
+    expect(getDuplicateUrlKey('about:newtab')).toBeNull();
     expect(getDuplicateUrlKey('')).toBeNull();
     expect(getDuplicateUrlKey(undefined)).toBeNull();
     expect(getDuplicateUrlKey(null)).toBeNull();
@@ -56,7 +65,11 @@ describe('duplicate URL identity', () => {
     expect(
       buildFragmentTargetUrl('https://foo.com/bar?baz=1', 'https://foo.com/bar?baz=1#'),
     ).toBeNull();
-    expect(buildFragmentTargetUrl('chrome://extensions', 'chrome://extensions#x')).toBeNull();
+    expect(buildFragmentTargetUrl('file:///tmp/page.html', 'file:///tmp/page.html#section')).toBe(
+      'file:///tmp/page.html#section',
+    );
+    expect(buildFragmentTargetUrl('chrome://newtab', 'chrome://newtab#x')).toBeNull();
+    expect(buildFragmentTargetUrl('about:blank', 'about:blank#x')).toBeNull();
   });
 });
 
@@ -120,12 +133,22 @@ describe('automatic duplicate matching', () => {
     expect(findDuplicateMatch({ ...base, id: 3 }, [incognito])).toBeNull();
   });
 
-  it('ignores ineligible URLs and self', () => {
+  it('ignores blank/new-tab URLs and self, and matches non-HTTP(S) duplicates', () => {
     expect(
-      findDuplicateMatch({ ...base, url: 'chrome://extensions' }, [
-        { id: 1, windowId: 10, url: 'chrome://extensions' },
+      findDuplicateMatch({ ...base, url: 'chrome://newtab' }, [
+        { id: 1, windowId: 10, url: 'chrome://newtab' },
       ]),
     ).toBeNull();
+    expect(
+      findDuplicateMatch({ ...base, url: 'about:blank' }, [
+        { id: 1, windowId: 10, url: 'about:blank' },
+      ]),
+    ).toBeNull();
+    expect(
+      findDuplicateMatch({ ...base, url: 'file:///tmp/doc.html#top' }, [
+        { id: 1, windowId: 10, url: 'file:///tmp/doc.html' },
+      ])?.id,
+    ).toBe(1);
     expect(
       findDuplicateMatch(base, [{ id: 2, windowId: 20, url: 'https://foo.com/bar?baz=1' }]),
     ).toBeNull();
@@ -193,18 +216,32 @@ describe('bulk deduplication planning', () => {
     ).toEqual([2, 3]);
   });
 
-  it('isolates incognito buckets and ignores non-HTTP(S) URLs', () => {
+  it('isolates incognito buckets, deduplicates non-HTTP(S) URLs, and ignores new-tab pages', () => {
     expect(
       planDeduplication(
         [
           { id: 1, windowId: 1, url: 'https://foo.com/bar', incognito: false },
           { id: 2, windowId: 2, url: 'https://foo.com/bar', incognito: true },
-          { id: 3, windowId: 1, url: 'chrome://extensions' },
-          { id: 4, windowId: 1, url: 'chrome://extensions' },
+          { id: 3, windowId: 1, url: 'chrome://newtab' },
+          { id: 4, windowId: 1, url: 'chrome://newtab' },
+          { id: 5, windowId: 1, url: 'about:blank' },
+          { id: 6, windowId: 1, url: 'about:blank' },
         ],
         1,
       ),
     ).toEqual([]);
+
+    expect(
+      planDeduplication(
+        [
+          { id: 1, windowId: 1, url: 'file:///tmp/doc.html', active: true },
+          { id: 2, windowId: 1, url: 'file:///tmp/doc.html#section' },
+          { id: 3, windowId: 1, url: 'chrome://extensions' },
+          { id: 4, windowId: 2, url: 'chrome://extensions/' },
+        ],
+        1,
+      ).sort((a, b) => a - b),
+    ).toEqual([2, 4]);
 
     expect(
       planDeduplication(

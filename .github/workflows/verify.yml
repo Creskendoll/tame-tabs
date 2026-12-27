@@ -20,3 +20,6 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
+      - name: Verify Chrome Web Store manifest
+        run: >-
+          node -e "const fs=require('node:fs');const m=JSON.parse(fs.readFileSync('dist/manifest.json','utf8'));const p=JSON.parse(fs.readFileSync('package.json','utf8'));if(!m.permissions?.includes('tabs'))throw new Error('Missing tabs permission');if('host_permissions' in m)throw new Error('Unexpected host_permissions');if(m.version!==p.version)throw new Error('Manifest/package version mismatch');"

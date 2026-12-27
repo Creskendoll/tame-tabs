@@ -4,10 +4,12 @@ declare module 'node:fs/promises' {
     options?: { recursive?: boolean },
   ): Promise<string | undefined>;
   export function mkdtemp(prefix: string): Promise<string>;
+  export function readFile(path: string, encoding: 'utf8'): Promise<string>;
   export function rm(
     path: string,
     options?: { recursive?: boolean; force?: boolean },
   ): Promise<void>;
+  export function writeFile(path: string, data: string, encoding: 'utf8'): Promise<void>;
 }
 
 declare module 'node:os' {

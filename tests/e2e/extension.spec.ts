@@ -507,6 +507,15 @@ test('auto-closes duplicate navigations across windows and respects query vs fra
   expect(otherQuery.url()).toBe('https://dup.example.com/page?baz=2');
   expect(await listTabUrls(control)).toContain('https://dup.example.com/page?baz=2');
 
+  const extensionOptionsUrl = `chrome-extension://${extensionId}/src/options/index.html`;
+  const duplicateOptionsTabId = await createTab(control, `${extensionOptionsUrl}#duplicates`);
+  expect(duplicateOptionsTabId).not.toBeNull();
+  await expect
+    .poll(async () =>
+      (await listTabUrls(control)).filter((url) => url.startsWith(extensionOptionsUrl)),
+    )
+    .toEqual([`${extensionOptionsUrl}#duplicates`]);
+
   await sendMessage(control, {
     type: 'UPDATE_SETTINGS',
     patch: { autoPreventDuplicates: false },

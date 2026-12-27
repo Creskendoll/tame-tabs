@@ -155,7 +155,7 @@
   "shortcuts.toggle-auto-grouping": "Attiva/disattiva il raggruppamento automatico delle schede",
   "shortcuts.deduplicate-tabs-now": "Chiudi le schede duplicate nelle finestre aperte",
   "duplicates.title": "Schede duplicate",
-  "duplicates.subtitle": "Chiudi automaticamente le schede HTTP/HTTPS duplicate nelle finestre aperte e salta ai frammenti.",
+  "duplicates.subtitle": "Chiudi automaticamente le schede duplicate nelle finestre aperte e salta ai frammenti.",
   "duplicates.autoPreventLabel": "Prevenzione schede duplicate",
   "duplicates.autoPreventHint": "Alla chiusura di un duplicato viene attivata la scheda esistente; i frammenti scorrono sul posto.",
   "duplicates.closeNow": "Chiudi duplicate ora",

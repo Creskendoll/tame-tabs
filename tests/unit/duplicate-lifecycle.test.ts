@@ -267,6 +267,20 @@ describe('automatic duplicate prevention', () => {
     expect(h.removeTabs).toHaveBeenCalledWith(2);
   });
 
+  it('closes a duplicate file:// tab opened via onCreated and scrolls to fragment', async () => {
+    const h = setup({ enabled: true, autoPreventDuplicates: true });
+    h.addTab({ id: 1, windowId: 10, url: 'file:///tmp/notes.html' });
+    h.addTab({ id: 2, windowId: 10, url: 'file:///tmp/notes.html#todo' });
+
+    await h.emitTabCreated(2);
+
+    expect(h.getTabs().map((tab) => tab.id)).toEqual([1]);
+    expect(h.updateTab).toHaveBeenCalledWith(1, {
+      active: true,
+      url: 'file:///tmp/notes.html#todo',
+    });
+  });
+
   it('closes a duplicate opened via onCreated immediately', async () => {
     const h = setup({ enabled: true, autoPreventDuplicates: true });
     h.addTab({ id: 1, windowId: 10, url: 'https://foo.com/bar' });

@@ -155,7 +155,7 @@
   "shortcuts.toggle-auto-grouping": "Toggle automatic tab grouping",
   "shortcuts.deduplicate-tabs-now": "Close duplicate tabs across open windows",
   "duplicates.title": "Duplicate tabs",
-  "duplicates.subtitle": "Automatically close duplicate HTTP/HTTPS tabs across open windows and jump to fragments.",
+  "duplicates.subtitle": "Automatically close duplicate tabs across open windows and jump to fragments.",
   "duplicates.autoPreventLabel": "Auto-duplicate prevention",
   "duplicates.autoPreventHint": "Closing a newly opened duplicate focuses the existing tab; fragments scroll in place.",
   "duplicates.closeNow": "Close duplicates now",

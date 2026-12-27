@@ -142,10 +142,9 @@ We use **Plain Vite** (`vite.config.ts`) with Rollup multi-entry inputs — **ze
 {
   "manifest_version": 3,
   "name": "Tidy Tabs",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Automatically or manually organize browser tabs into clean Chrome Tab Groups.",
-  "permissions": ["tabGroups", "storage"],
-  "host_permissions": ["http://*/*", "https://*/*"],
+  "permissions": ["tabs", "tabGroups", "storage"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -163,19 +162,24 @@ We use **Plain Vite** (`vite.config.ts`) with Rollup multi-entry inputs — **ze
     "toggle-auto-grouping": {
       "suggested_key": { "default": "Alt+Shift+A" },
       "description": "Toggle automatic tab grouping"
+    },
+    "deduplicate-tabs-now": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "Close duplicate tabs across open windows"
     }
   }
 }
 ```
 
 ### Permission Rationale
+- `tabs`: Grants local read access to `tab.url`, `tab.pendingUrl`, and `tab.title` across open tabs for grouping and duplicate tab prevention (including non-HTTP(S) URLs such as `file://` and `chrome://`, excluding blank/new-tab pages) without requiring broad `host_permissions` or `scripting`.
 - `tabGroups`: Query, rename, recolor, and listen to Chrome tab groups.
 - `storage`: Persist settings, managed group IDs, domain rules, and local AI cache in `chrome.storage.local`.
-- `host_permissions: ["http://*/*", "https://*/*"]`: Grants read access to `tab.url` and `tab.title` on `http:`/`https:` tabs via `chrome.tabs.query()` while respecting Chrome Enterprise `runtime_blocked_hosts` and avoiding `"tabs"` and `"scripting"` (which are commonly blocked by enterprise `ExtensionSettings` policies).
-- **Trade-off / Future Note:** On the public Chrome Web Store, broad `host_permissions` displays a broader install prompt than `"tabs"`, and omitting `"scripting"` means Site Category classifies from `tab.url` + `tab.title` rather than scraping `<meta>`/OG/JSON-LD DOM tags. If an enterprise exception is added in the future (or for a public CWS build), we can switch back to `"tabs"` + optional `"scripting"`/`<all_urls>` for richer DOM metadata extraction.
-- **TODO (Non-HTTP(S) Duplicate Tab Prevention):** Because `"tabs"` permission is blocked by device policy on the current development machine, duplicate tab prevention currently only matches `http:` and `https:` tabs (`isEligibleUrl`). On a device where `"tabs"` is allowed:
-  1. Add `"tabs"` to `permissions` in `public/manifest.json` (and note users may need **"Allow access to file URLs"** in `chrome://extensions` for `file://` URL updates).
-  2. Update `getDuplicateUrlKey` in `src/shared/duplicates.ts` (plus specs & tests) to accept any parseable non-empty URL (`file://`, `chrome://`, `chrome-extension://`, `view-source:`, etc.) while excluding blank/new-tab pages (`chrome://newtab`, `about:blank`, `edge://newtab`, etc.) so opening a new tab does not auto-close itself.
+
+### Restricted-Environment Dev Build (`no-tabs` Variant)
+- The default build (`store`, used by CI and `pnpm run build:store`) emits `public/manifest.json` unchanged (`permissions: ["tabs", "tabGroups", "storage"]`, no `host_permissions`).
+- For local development in browser environments where policy blocks the `"tabs"` permission, `vite.config.ts` supports `TIDY_TABS_MANIFEST_VARIANT=no-tabs` (via `pnpm run build:dev` or a gitignored `.env.local` file containing `TIDY_TABS_MANIFEST_VARIANT=no-tabs`).
+- When `no-tabs` is active, the build rewrites `dist/manifest.json` to drop `"tabs"` and add `"host_permissions": ["http://*/*", "https://*/*"]`. The runtime code is shared across both builds; without `"tabs"`, Chrome simply omits `tab.url` for non-HTTP(S) tabs so duplicate prevention gracefully skips them while HTTP(S) features continue to work.
 
 ## 5. MV3 Service Worker Persistence Invariants
 

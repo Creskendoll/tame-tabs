@@ -1,12 +1,12 @@
 # duplicate-tab-prevention Specification
 
 ## Purpose
-Prevent duplicate HTTP/HTTPS tabs across open browser windows by closing newly opened or navigated duplicates, focusing the existing tab (with in-place fragment scrolling when fragments differ), and providing manual deduplication via shortcut and UI.
+Prevent duplicate tabs across open browser windows by closing newly opened or navigated duplicates, focusing the existing tab (with in-place fragment scrolling when fragments differ), and providing manual deduplication via shortcut and UI.
 
 ## Requirements
 
 ### Requirement: Duplicate URL identity (query-sensitive, fragment-insensitive)
-The extension SHALL determine duplicate tab identity for eligible `http:` and `https:` URLs using `origin + pathname + search` with the `#fragment` stripped, ignoring non-HTTP(S) URLs (`chrome://`, `chrome-extension://`, `about:`, `file://`, empty or invalid URLs).
+The extension SHALL determine duplicate tab identity for any parseable non-empty URL (`http:`, `https:`, `file:`, `chrome:`, `chrome-extension:`, etc.) with the `#fragment` stripped, while ignoring blank/new-tab pages (`about:blank`, `about:newtab`, `about:srcdoc`, `chrome://newtab`, `chrome://new-tab-page`, `edge://newtab`, `brave://newtab`, `vivaldi://newtab`, `opera://startpage`) and empty or invalid URLs.
 
 #### Scenario: Different query strings are distinct tabs
 - **WHEN** tab A is at `https://foo.com/bar?baz=1` and tab B navigates to `https://foo.com/bar?baz=2`
@@ -18,10 +18,10 @@ The extension SHALL determine duplicate tab identity for eligible `http:` and `h
 - **THEN** both tabs produce the same duplicate URL key (`https://foo.com/bar?baz=1`)
 - **AND** tab B is treated as a duplicate of tab A
 
-#### Scenario: Non-HTTP(S) URLs are ignored
-- **WHEN** two tabs are open at `chrome://extensions` or `about:blank`
-- **THEN** neither tab produces a duplicate URL key
-- **AND** neither tab is auto-closed or manually deduplicated
+#### Scenario: Non-HTTP(S) URLs are deduplicated while blank/new-tab pages are ignored
+- **WHEN** two tabs are open at `file:///tmp/page.html` or `chrome://extensions`
+- **THEN** both tabs produce the same duplicate URL key and are treated as duplicates
+- **AND** when two tabs are open at `chrome://newtab` or `about:blank`, neither tab produces a duplicate URL key and neither is closed
 
 ### Requirement: Automatic duplicate tab prevention across open normal windows
 When `settings.enabled === true` and `settings.autoPreventDuplicates === true`, and an unpinned tab opens or navigates to an eligible URL that matches an existing tab in any open normal window with the same incognito state, the extension SHALL focus the existing tab and its window and close the newly opened/navigated duplicate tab. Pinned tabs SHALL never be auto-closed, but an existing pinned tab SHALL qualify as the surviving original to focus.
