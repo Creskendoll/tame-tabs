@@ -20,7 +20,7 @@ A lightweight Chrome extension that keeps your tabs in order by turning related 
 - **Domain overrides & custom categories**: map any domain to a category (applies across every strategy), add your own color-coded categories, customize built-in category colors, and cascade-delete safely.
 - **Currently Grouped Tabs**: recolor, rename (inline with debounced save), reset, ungroup, dissolve, or focus tabs in Tidy Tabs–managed groups while user-created groups stay read-only.
 - **Optional Local AI**: disabled by default; uses Chrome Built-in AI (Prompt API) when available, caches classifications locally per domain, and lets you override or clear results.
-- **8 languages**: English (US/UK), German, French, Turkish, Italian, Spanish, and Portuguese — with automatic browser-language detection and `en-US` fallback.
+- **7 languages**: English, German, French, Turkish, Italian, Spanish, and Portuguese — with automatic browser-language detection and `en-US` fallback.
 - **3 DaisyUI themes**: System, Light (`cupcake`), and Dark (`dim`), applied live to both the popup and options page.
 
 ## Install (load unpacked)

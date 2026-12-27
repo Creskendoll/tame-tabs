@@ -7,7 +7,7 @@ export type GroupingStrategy = 'subdirectory' | 'domain' | 'category';
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ColorMode = 'deterministic' | 'round-robin' | 'fixed';
 
-export type SupportedLocale = 'en-US' | 'en-GB' | 'de' | 'fr' | 'tr' | 'it' | 'es' | 'pt';
+export type SupportedLocale = 'en-US' | 'de' | 'fr' | 'tr' | 'it' | 'es' | 'pt';
 
 export type LocalePreference = 'auto' | SupportedLocale;
 

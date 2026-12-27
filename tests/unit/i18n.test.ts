@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_CATEGORIES } from '../../src/shared/categories';
-import { getLocalizedCategoryLabel, resolveLocale, translate } from '../../src/shared/i18n';
+import { normalizeSettings } from '../../src/background/storage';
+import {
+  LOCALE_NATIVE_NAMES,
+  SUPPORTED_LOCALES,
+  getLocalizedCategoryLabel,
+  resolveLocale,
+  translate,
+} from '../../src/shared/i18n';
 import deLocale from '../../src/shared/i18n/locales/de.json';
-import enGB from '../../src/shared/i18n/locales/en-GB.json';
 import enUS from '../../src/shared/i18n/locales/en-US.json';
 import esLocale from '../../src/shared/i18n/locales/es.json';
 import frLocale from '../../src/shared/i18n/locales/fr.json';
@@ -14,12 +20,12 @@ import {
   DEFAULT_SETTINGS,
   type CategoryDefinition,
   type ExtensionSettings,
+  type LocalePreference,
   type SupportedLocale,
 } from '../../src/shared/types';
 
 const CATALOGS: Record<SupportedLocale, Record<string, string>> = {
   'en-US': enUS,
-  'en-GB': enGB,
   de: deLocale,
   fr: frLocale,
   tr: trLocale,
@@ -39,8 +45,10 @@ function makeSettings(overrides: Partial<ExtensionSettings> = {}): ExtensionSett
 }
 
 describe('CP6.1 i18n catalogs', () => {
-  it('has 100% key parity across all 8 locale catalogs', () => {
-    expect(Object.keys(CATALOGS)).toHaveLength(8);
+  it('has 100% key parity across all 7 locale catalogs', () => {
+    expect(Object.keys(CATALOGS)).toHaveLength(7);
+    expect(SUPPORTED_LOCALES).toHaveLength(7);
+    expect(LOCALE_NATIVE_NAMES['en-US']).toBe('English');
     const baseKeys = Object.keys(CATALOGS['en-US']).sort();
     expect(baseKeys.length).toBeGreaterThan(0);
     for (const catalog of Object.values(CATALOGS)) {
@@ -68,7 +76,9 @@ describe('CP6.1 i18n catalogs', () => {
 describe('CP6.1 locale resolution', () => {
   it('matches exact locale, then base language, then falls back to en-US', () => {
     expect(resolveLocale('auto', 'de-DE')).toBe('de');
-    expect(resolveLocale('auto', 'en-GB')).toBe('en-GB');
+    expect(resolveLocale('auto', 'en-GB')).toBe('en-US');
+    expect(resolveLocale('auto', 'en-AU')).toBe('en-US');
+    expect(resolveLocale('auto', 'en')).toBe('en-US');
     expect(resolveLocale('auto', 'ja-JP')).toBe('en-US');
     expect(resolveLocale('auto', 'en-us')).toBe('en-US');
     expect(resolveLocale('auto', 'pt-BR')).toBe('pt');
@@ -78,8 +88,21 @@ describe('CP6.1 locale resolution', () => {
 
   it('honors explicit locale preferences over browser language', () => {
     expect(resolveLocale('fr', 'ja-JP')).toBe('fr');
-    expect(resolveLocale('en-GB', 'de-DE')).toBe('en-GB');
     expect(resolveLocale('tr', 'de-DE')).toBe('tr');
+  });
+
+  it('falls back to en-US for legacy or unknown explicit preferences', () => {
+    expect(resolveLocale('en-GB' as LocalePreference, 'de-DE')).toBe('en-US');
+    expect(resolveLocale('en' as LocalePreference, 'de-DE')).toBe('en-US');
+    expect(resolveLocale('bogus' as LocalePreference, 'de-DE')).toBe('en-US');
+  });
+
+  it('normalizes legacy stored locale settings on read', () => {
+    expect(normalizeSettings({ locale: 'en-GB' }).locale).toBe('en-US');
+    expect(normalizeSettings({ locale: 'en' }).locale).toBe('en-US');
+    expect(normalizeSettings({ locale: 'de' }).locale).toBe('de');
+    expect(normalizeSettings({ locale: 'auto' }).locale).toBe('auto');
+    expect(normalizeSettings({ locale: 'bogus' }).locale).toBe('auto');
   });
 
   it('interpolates {var} placeholders and falls back to en-US then key', () => {

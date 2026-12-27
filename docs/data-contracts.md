@@ -12,7 +12,6 @@ export type ColorMode = 'deterministic' | 'round-robin' | 'fixed';
 
 export type SupportedLocale =
   | 'en-US'
-  | 'en-GB'
   | 'de'
   | 'fr'
   | 'tr'
@@ -96,7 +95,7 @@ export interface ExtensionSettings {
 }
 ```
 
-Legacy stored `theme: 'playful'` values are normalized to `'light'` when settings are read.
+Legacy stored `theme: 'playful'` values are normalized to `'light'` when settings are read. Legacy stored `locale` values `'en-GB'` and `'en'` are normalized to `'en-US'`, and unsupported locales fall back to `'auto'`.
 
 ### Default Settings (`DEFAULT_SETTINGS`)
 

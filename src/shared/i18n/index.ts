@@ -1,5 +1,4 @@
 import de from './locales/de.json';
-import enGB from './locales/en-GB.json';
 import enUS from './locales/en-US.json';
 import es from './locales/es.json';
 import fr from './locales/fr.json';
@@ -8,20 +7,10 @@ import pt from './locales/pt.json';
 import tr from './locales/tr.json';
 import type { CategoryDefinition, LocalePreference, SupportedLocale } from '../types';
 
-export const SUPPORTED_LOCALES: SupportedLocale[] = [
-  'en-US',
-  'en-GB',
-  'de',
-  'fr',
-  'tr',
-  'it',
-  'es',
-  'pt',
-];
+export const SUPPORTED_LOCALES: SupportedLocale[] = ['en-US', 'de', 'fr', 'tr', 'it', 'es', 'pt'];
 
 export const LOCALE_NATIVE_NAMES: Record<SupportedLocale, string> = {
-  'en-US': 'English (US)',
-  'en-GB': 'English (UK)',
+  'en-US': 'English',
   de: 'Deutsch',
   fr: 'Français',
   tr: 'Türkçe',
@@ -32,7 +21,6 @@ export const LOCALE_NATIVE_NAMES: Record<SupportedLocale, string> = {
 
 export const LOCALE_CATALOGS: Record<SupportedLocale, Record<string, string>> = {
   'en-US': enUS,
-  'en-GB': enGB,
   de,
   fr,
   tr,
@@ -49,13 +37,18 @@ function detectBrowserLanguage(): string {
 }
 
 export function resolveLocale(preference: LocalePreference, uiLanguage?: string): SupportedLocale {
-  if (preference !== 'auto') return preference;
+  if (preference !== 'auto') {
+    // Legacy stored preferences such as 'en-GB' or 'en' fall back to en-US.
+    return SUPPORTED_LOCALES.includes(preference) ? preference : 'en-US';
+  }
   const raw = (uiLanguage ?? detectBrowserLanguage()).trim();
   const lower = raw.toLowerCase();
   const exact = SUPPORTED_LOCALES.find((locale) => locale.toLowerCase() === lower);
   if (exact) return exact;
   const base = lower.split(/[-_]/)[0] ?? '';
-  const baseMatch = SUPPORTED_LOCALES.find((locale) => locale.toLowerCase() === base);
+  const baseMatch = SUPPORTED_LOCALES.find(
+    (locale) => locale.toLowerCase().split(/[-_]/)[0] === base,
+  );
   if (baseMatch) return baseMatch;
   return 'en-US';
 }

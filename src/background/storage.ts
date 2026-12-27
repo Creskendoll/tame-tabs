@@ -1,7 +1,10 @@
+import { SUPPORTED_LOCALES } from '../shared/i18n';
 import {
   BUILTIN_CATEGORIES,
   DEFAULT_SETTINGS,
   type ExtensionSettings,
+  type LocalePreference,
+  type SupportedLocale,
   type ThemePreference,
 } from '../shared/types';
 
@@ -17,6 +20,15 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
       : rawTheme === 'playful'
         ? 'light'
         : DEFAULT_SETTINGS.theme;
+  const rawLocale = (input as { locale?: unknown }).locale;
+  const locale: LocalePreference =
+    rawLocale === 'en-GB' || rawLocale === 'en'
+      ? 'en-US'
+      : rawLocale === 'auto' ||
+          (typeof rawLocale === 'string' &&
+            SUPPORTED_LOCALES.includes(rawLocale as SupportedLocale))
+        ? (rawLocale as LocalePreference)
+        : DEFAULT_SETTINGS.locale;
   const minTabs = input.minTabsPerGroup;
   const minTabsPerGroup =
     typeof minTabs === 'number' && Number.isInteger(minTabs) && minTabs >= 2
@@ -37,6 +49,7 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
     schemaVersion: 1,
     autoPreventDuplicates: input.autoPreventDuplicates === true,
     theme,
+    locale,
     minTabsPerGroup,
     naming,
     ai,

@@ -317,6 +317,8 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
   await themeSelect.selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dim');
 
+  await expect(page.locator('#preference-locale option')).toHaveCount(8);
+  await expect(page.locator('#preference-locale option[value="en-US"]')).toHaveText('English');
   await page.locator('#preference-locale').selectOption('de');
   await expect(page.getByRole('heading', { name: 'Tidy Tabs Einstellungen' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gruppierungsstrategie' }).first()).toBeVisible();

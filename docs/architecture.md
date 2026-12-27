@@ -28,7 +28,7 @@ flowchart LR
     Contracts["types.ts & contracts.ts"]
     Strategies["domain / subdirectory / category"]
     Naming["Tokenized Naming & Color"]
-    I18n["i18n Catalogs (8 locales)"]
+    I18n["i18n Catalogs (7 locales)"]
   end
 
   Popup <-->|"chrome.runtime.sendMessage"| Router
@@ -83,7 +83,7 @@ tidy-tabs/
 │   │   ├── categories.ts          # 12 built-in starter categories & keyword/meta heuristics
 │   │   └── i18n/
 │   │       ├── index.ts           # Locale detection, fallback (en-US), translator t()
-│   │       └── locales/           # en-US.json, en-GB.json, de.json, fr.json, tr.json, it.json, es.json, pt.json
+│   │       └── locales/           # en-US.json, de.json, fr.json, tr.json, it.json, es.json, pt.json
 │   ├── background/
 │   │   ├── index.ts               # Service worker entry: registers listeners once
 │   │   ├── storage.ts             # chrome.storage.local typed read/write & schema migration
