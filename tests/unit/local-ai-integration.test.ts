@@ -400,6 +400,40 @@ describe('CP5.3 Local AI router messages', () => {
     const afterClear = await handleMessage({ type: 'GET_AI_CACHE' });
     expect(afterClear).toEqual({ ok: true, data: [] });
   });
+
+  it('regroups open category windows immediately when AI is enabled with auto-grouping on', async () => {
+    const h = createHarness({ ai: { enabled: false }, autoGrouping: true });
+    vi.stubGlobal('chrome', h.chrome);
+    const provider = createFakeProvider();
+    setAiProvider(provider);
+    h.addTab({ url: 'https://quiet-one.org/x', title: 'Quiet one' });
+    h.addTab({ url: 'https://quiet-one.org/y', title: 'Quiet one' });
+
+    await expect(handleMessage({ type: 'ENABLE_AI_AND_DOWNLOAD' })).resolves.toEqual({
+      ok: true,
+      data: { state: 'available' },
+    });
+    expect(h.getGroups()).toHaveLength(1);
+    expect(h.getGroups()[0]?.title).toBe('Development');
+  });
+
+  it('regroups open category windows immediately after a manual AI cache override', async () => {
+    const h = createHarness({ ai: { enabled: true }, autoGrouping: true });
+    vi.stubGlobal('chrome', h.chrome);
+    setAiProvider(createFakeProvider());
+    h.addTab({ url: 'https://quiet-one.org/x', title: 'Quiet one' });
+    h.addTab({ url: 'https://quiet-one.org/y', title: 'Quiet one' });
+
+    await expect(
+      handleMessage({
+        type: 'UPDATE_AI_CACHE_ENTRY',
+        domain: 'quiet-one.org',
+        categoryId: 'productivity',
+      }),
+    ).resolves.toMatchObject({ ok: true, data: { categoryId: 'productivity' } });
+    expect(h.getGroups()).toHaveLength(1);
+    expect(h.getGroups()[0]?.title).toBe('Productivity');
+  });
 });
 
 describe('CP5.3 executor Local AI cache integration', () => {

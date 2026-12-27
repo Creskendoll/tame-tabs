@@ -35,12 +35,28 @@ All grouping operations SHALL operate strictly within a single `windowId`, ignor
 - **THEN** only the two unpinned `https://example.com` tabs are eligible for grouping
 - **AND** the pinned tab and `chrome://extensions` tab are never moved into a group
 
-### Requirement: No surprise reorganization on settings change
-Changing `autoGrouping`, `strategy`, `minTabsPerGroup`, `respectSubdomains`, `naming`, `colorMode`, or `domainRules` SHALL persist the new setting to `chrome.storage.local` and SHALL NOT reorganize already-open tabs.
+### Requirement: Real-time application of settings changes
+Changing settings via `UPDATE_SETTINGS` SHALL persist the new value to `chrome.storage.local` and immediately apply actual value changes to open windows: structural grouping changes SHALL regroup open windows when `enabled === true` and `autoGrouping === true`; appearance changes SHALL refresh managed group titles and colors in place when `enabled === true`; no mutations SHALL occur when `enabled === false`; unchanged values SHALL trigger no work.
 
-#### Scenario: Switching strategy leaves existing open tabs untouched
-- **WHEN** the user changes `strategy` from `'domain'` to `'subdirectory'` or toggles `autoGrouping` from `false` to `true`
-- **THEN** no `chrome.tabs.group` or `chrome.tabs.ungroup` calls are triggered until a subsequent tab navigation occurs or the user triggers manual grouping
+#### Scenario: Enabling Local AI or overriding cache applies immediately
+- **WHEN** `enabled === true`, `autoGrouping === true`, `strategy === 'category'`, and AI is enabled or an AI cache entry is overridden
+- **THEN** open windows are regrouped immediately with the new classification
+
+#### Scenario: Structural change re-groups open windows when auto-grouping is on
+- **WHEN** `enabled === true`, `autoGrouping === true`, and the user changes `strategy`, `minTabsPerGroup`, `respectSubdomains`, `domainOverridesEnabled`, `domainRules`, `categories`, or enables `ai.enabled` for the `category` strategy
+- **THEN** open windows are regrouped immediately with the new settings
+
+#### Scenario: Structural change does not regroup when auto-grouping is off
+- **WHEN** `enabled === true` and `autoGrouping === false`, and the user changes a structural grouping setting
+- **THEN** no `chrome.tabs.group` or `chrome.tabs.ungroup` calls are triggered automatically
+
+#### Scenario: Appearance changes refresh managed groups in place
+- **WHEN** `enabled === true` and the user changes `colorMode`, `fixedColor`, a category `color`, `naming`, `locale`, or a category `customLabel`
+- **THEN** already-managed groups in open windows are recolored or retitled immediately, with tabs never moved or ungrouped and user-created groups left untouched
+
+#### Scenario: Disabled extension persists settings without mutations
+- **WHEN** `enabled === false` and the user changes any setting
+- **THEN** the new settings are persisted and no tab or group mutations occur
 
 ### Requirement: Auto-grouping on tab navigation
 When `enabled === true` and `autoGrouping === true` and an eligible unpinned tab outside any user-created group updates its URL, the extension SHALL compute its `groupKey` and either join an existing Tidy Tabs-managed group in that window or create a new managed group from matching ungrouped eligible tabs once `>= minTabsPerGroup`, without reorganizing unrelated tabs.

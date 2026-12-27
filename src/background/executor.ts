@@ -445,6 +445,45 @@ export async function refreshManagedGroupTitles(settings: ExtensionSettings): Pr
   );
 }
 
+export async function refreshManagedGroupColors(settings: ExtensionSettings): Promise<void> {
+  if (!settings.enabled) return;
+  const records = await getManagedGroups();
+  const windowIds = [...new Set(Object.values(records).map((record) => record.windowId))];
+  await Promise.all(
+    windowIds.map((windowId) =>
+      withWindowLock(windowId, async () => {
+        const liveGroups = await chrome.tabGroups.query({ windowId });
+        const liveIds = new Set(liveGroupIds(liveGroups));
+        const liveById = new Map(liveGroups.map((group) => [group.id, group]));
+        const reconciled = await reconcileManagedGroups(windowId, [...liveIds]);
+        const managedInWindow = Object.values(reconciled).filter(
+          (record) => record.windowId === windowId && liveIds.has(record.groupId),
+        );
+        const colorByGroupId = new Map<number, ChromeGroupColor>(
+          liveGroups.map((group) => [group.id, group.color as ChromeGroupColor]),
+        );
+        const colorsExcluding = (groupId?: number): ChromeGroupColor[] =>
+          [...colorByGroupId.entries()].filter(([id]) => id !== groupId).map(([, color]) => color);
+        for (const record of managedInWindow) {
+          const categoryId = record.groupKey.startsWith('cat:')
+            ? record.groupKey.slice(4)
+            : undefined;
+          const color = pickGroupColor(
+            { groupKey: record.groupKey, categoryId },
+            settings,
+            colorsExcluding(record.groupId),
+          );
+          const live = liveById.get(record.groupId);
+          if ((live?.color ?? '') !== color) {
+            await chrome.tabGroups.update(record.groupId, { color });
+          }
+          colorByGroupId.set(record.groupId, color);
+        }
+      }),
+    ),
+  );
+}
+
 export async function groupAllWindowsNow(): Promise<void> {
   let windowIds: number[];
   if (typeof chrome.windows?.getAll === 'function') {

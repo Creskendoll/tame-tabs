@@ -878,6 +878,358 @@ describe('message router', () => {
       ],
     });
   });
+
+  it('re-groups open windows immediately when minTabsPerGroup changes with auto-grouping on', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: true, minTabsPerGroup: 2 });
+    const comA = h.addTab({ url: 'https://example.com/a' });
+    const comB = h.addTab({ url: 'https://example.com/b' });
+    const deA = h.addTab({ url: 'https://example.de/a' });
+    const deB = h.addTab({ url: 'https://example.de/b' });
+    const deC = h.addTab({ url: 'https://example.de/c' });
+
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(h.getGroups()).toHaveLength(2);
+
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { minTabsPerGroup: 3 } });
+    expect(h.getGroups()).toHaveLength(1);
+    expect(Object.values(h.managedRecords()).map((record) => record.groupKey)).toEqual([
+      'domain:example.de',
+    ]);
+    expect([h.getTab(comA.id).groupId, h.getTab(comB.id).groupId]).toEqual([-1, -1]);
+    const deGroupId = h.getGroups()[0]!.id;
+    expect([h.getTab(deA.id).groupId, h.getTab(deB.id).groupId, h.getTab(deC.id).groupId]).toEqual([
+      deGroupId,
+      deGroupId,
+      deGroupId,
+    ]);
+
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { minTabsPerGroup: 2 } });
+    expect(h.getGroups()).toHaveLength(2);
+    expect(
+      Object.values(h.managedRecords())
+        .map((record) => record.groupKey)
+        .sort(),
+    ).toEqual(['domain:example.com', 'domain:example.de']);
+  });
+
+  it('does not regroup on minTabsPerGroup changes when auto-grouping is off or unchanged', async () => {
+    const autoOff = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: false,
+      minTabsPerGroup: 2,
+    });
+    autoOff.addTab({ url: 'https://example.com/a' });
+    autoOff.addTab({ url: 'https://example.com/b' });
+    autoOff.addTab({ url: 'https://example.com/c' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(autoOff.getGroups()).toHaveLength(1);
+    const groupId = autoOff.getGroups()[0]!.id;
+
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { minTabsPerGroup: 3 } });
+    expect(autoOff.getGroups()).toHaveLength(1);
+    expect(autoOff.getGroups()[0]!.id).toBe(groupId);
+    expect(autoOff.getTabs().every((tab) => tab.groupId === groupId)).toBe(true);
+
+    const unchanged = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: true,
+      minTabsPerGroup: 2,
+    });
+    unchanged.addTab({ url: 'https://example.com/a' });
+    unchanged.addTab({ url: 'https://example.com/b' });
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { minTabsPerGroup: 2 } });
+    expect(unchanged.getGroups()).toHaveLength(0);
+    expect(unchanged.chrome.tabs.group).not.toHaveBeenCalled();
+  });
+
+  it('re-groups open windows immediately when respectSubdomains changes', async () => {
+    const h = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: true,
+      minTabsPerGroup: 2,
+      respectSubdomains: false,
+    });
+    h.addTab({ url: 'https://docs.google.com/a' });
+    h.addTab({ url: 'https://docs.google.com/b' });
+    h.addTab({ url: 'https://mail.google.com/a' });
+    h.addTab({ url: 'https://mail.google.com/b' });
+
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(Object.values(h.managedRecords()).map((record) => record.groupKey)).toEqual([
+      'domain:google.com',
+    ]);
+
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { respectSubdomains: true } });
+    expect(h.getGroups()).toHaveLength(2);
+    expect(
+      Object.values(h.managedRecords())
+        .map((record) => record.groupKey)
+        .sort(),
+    ).toEqual(['domain:docs.google.com', 'domain:mail.google.com']);
+  });
+
+  it('recolors managed groups immediately when colorMode or fixedColor changes with auto-grouping on', async () => {
+    const h = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: true,
+      minTabsPerGroup: 2,
+      colorMode: 'deterministic',
+      fixedColor: 'blue',
+    });
+    h.addGroup({ id: 500, color: 'grey', title: 'Manual' });
+    h.addTab({ url: 'https://example.com/a' });
+    h.addTab({ url: 'https://example.com/b' });
+    h.addTab({ url: 'https://example.de/a' });
+    h.addTab({ url: 'https://example.de/b' });
+    h.addTab({ url: 'https://user.org/a', groupId: 500 });
+    h.addTab({ url: 'https://user.org/b', groupId: 500 });
+
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    const managedIds = h
+      .getGroups()
+      .filter((group) => group.id !== 500)
+      .map((group) => group.id);
+    expect(managedIds).toHaveLength(2);
+    h.chrome.tabs.group.mockClear();
+    h.chrome.tabs.ungroup.mockClear();
+
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { colorMode: 'fixed', fixedColor: 'orange' },
+    });
+    expect(managedIds.map((id) => h.getGroups().find((group) => group.id === id)?.color)).toEqual([
+      'orange',
+      'orange',
+    ]);
+    expect(h.getGroups().find((group) => group.id === 500)?.color).toBe('grey');
+    expect(h.chrome.tabs.group).not.toHaveBeenCalled();
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { fixedColor: 'purple' } });
+    expect(managedIds.map((id) => h.getGroups().find((group) => group.id === id)?.color)).toEqual([
+      'purple',
+      'purple',
+    ]);
+    expect(h.chrome.tabs.group).not.toHaveBeenCalled();
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+
+    h.chrome.tabGroups.update.mockClear();
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { colorMode: 'round-robin' } });
+    const roundRobinColors = managedIds.map(
+      (id) => h.getGroups().find((group) => group.id === id)?.color,
+    );
+    expect(new Set(roundRobinColors).size).toBe(2);
+    expect(h.getGroups().find((group) => group.id === 500)?.color).toBe('grey');
+    expect(h.chrome.tabGroups.update).not.toHaveBeenCalledWith(500, expect.anything());
+    expect(h.chrome.tabs.group).not.toHaveBeenCalled();
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+  });
+
+  it('recolors managed groups immediately when color settings change with auto-grouping off', async () => {
+    const h = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: false,
+      minTabsPerGroup: 2,
+      colorMode: 'deterministic',
+    });
+    h.addTab({ url: 'https://example.com/a' });
+    h.addTab({ url: 'https://example.com/b' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    const groupId = h.getGroups()[0]!.id;
+    h.chrome.tabs.group.mockClear();
+    h.chrome.tabs.ungroup.mockClear();
+
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { colorMode: 'fixed', fixedColor: 'orange' },
+    });
+    expect(h.getGroups()).toHaveLength(1);
+    expect(h.getGroups()[0]!.id).toBe(groupId);
+    expect(h.getGroups()[0]!.color).toBe('orange');
+
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { fixedColor: 'cyan' } });
+    expect(h.getGroups()[0]!.color).toBe('cyan');
+    expect(h.chrome.tabs.group).not.toHaveBeenCalled();
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+  });
+
+  it('applies domainOverridesEnabled and domainRules changes immediately', async () => {
+    const h = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: true,
+      minTabsPerGroup: 2,
+      domainOverridesEnabled: false,
+      domainRules: [],
+    });
+    h.addTab({ url: 'https://github.com/a' });
+    h.addTab({ url: 'https://github.com/b' });
+    h.addTab({ url: 'https://example.com/a' });
+    h.addTab({ url: 'https://example.com/b' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(
+      Object.values(h.managedRecords())
+        .map((record) => record.groupKey)
+        .sort(),
+    ).toEqual(['domain:example.com', 'domain:github.com']);
+
+    const firstRule = { domain: 'github.com', categoryId: 'development', includeSubdomains: true };
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { domainOverridesEnabled: true, domainRules: [firstRule] },
+    });
+    expect(
+      Object.values(h.managedRecords())
+        .map((record) => record.groupKey)
+        .sort(),
+    ).toEqual(['cat:development', 'domain:example.com']);
+
+    const secondRule = { domain: 'example.com', categoryId: 'news', includeSubdomains: true };
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { domainRules: [firstRule, secondRule] },
+    });
+    expect(
+      Object.values(h.managedRecords())
+        .map((record) => record.groupKey)
+        .sort(),
+    ).toEqual(['cat:development', 'cat:news']);
+
+    h.chrome.tabs.group.mockClear();
+    h.chrome.tabs.ungroup.mockClear();
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { domainRules: [firstRule, secondRule] },
+    });
+    expect(h.chrome.tabs.group).not.toHaveBeenCalled();
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+  });
+
+  it('applies category color and customLabel changes in place even when auto-grouping is off', async () => {
+    const customCategory = {
+      id: 'custom-gaming',
+      builtIn: false,
+      customLabel: 'Gaming',
+      color: 'orange' as const,
+    };
+    const categories = [...DEFAULT_SETTINGS.categories, customCategory];
+    const h = setup({
+      strategy: 'category',
+      enabled: true,
+      autoGrouping: false,
+      minTabsPerGroup: 2,
+      categories,
+      domainRules: [{ domain: 'github.com', categoryId: 'custom-gaming', includeSubdomains: true }],
+    });
+    h.addTab({ url: 'https://github.com/a' });
+    h.addTab({ url: 'https://github.com/b' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(h.getGroups()).toHaveLength(1);
+    expect(h.getGroups()[0]).toMatchObject({ title: 'Gaming', color: 'orange' });
+    h.chrome.tabs.group.mockClear();
+    h.chrome.tabs.ungroup.mockClear();
+
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: {
+        categories: categories.map((category) =>
+          category.id === 'custom-gaming' ? { ...category, color: 'cyan' as const } : category,
+        ),
+      },
+    });
+    expect(h.getGroups()[0]!.color).toBe('cyan');
+    expect(h.chrome.tabs.group).not.toHaveBeenCalled();
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: {
+        categories: categories.map((category) =>
+          category.id === 'custom-gaming' ? { ...category, customLabel: 'Games' } : category,
+        ),
+      },
+    });
+    expect(h.getGroups()[0]!.title).toBe('Games');
+    expect(h.chrome.tabs.group).not.toHaveBeenCalled();
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+  });
+
+  it('applies category deletion immediately when auto-grouping is on', async () => {
+    const customCategory = {
+      id: 'custom-gaming',
+      builtIn: false,
+      customLabel: 'Gaming',
+      color: 'orange' as const,
+    };
+    const categories = [...DEFAULT_SETTINGS.categories, customCategory];
+    const h = setup({
+      strategy: 'category',
+      enabled: true,
+      autoGrouping: true,
+      minTabsPerGroup: 2,
+      categories,
+      domainRules: [{ domain: 'github.com', categoryId: 'custom-gaming', includeSubdomains: true }],
+    });
+    h.addTab({ url: 'https://github.com/a' });
+    h.addTab({ url: 'https://github.com/b' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(Object.values(h.managedRecords())[0]).toMatchObject({ groupKey: 'cat:custom-gaming' });
+
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { categories: DEFAULT_SETTINGS.categories, domainRules: [] },
+    });
+    expect(Object.values(h.managedRecords())[0]).toMatchObject({ groupKey: 'cat:development' });
+    expect(h.getGroups()[0]?.title).toBe('Development');
+  });
+
+  it('blocks all settings-triggered mutations while the extension is disabled', async () => {
+    const h = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: true,
+      minTabsPerGroup: 2,
+      colorMode: 'deterministic',
+    });
+    const a = h.addTab({ url: 'https://example.com/a' });
+    const b = h.addTab({ url: 'https://example.com/b' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(h.getGroups()).toHaveLength(1);
+    const groupId = h.getGroups()[0]!.id;
+    const originalColor = h.getGroups()[0]!.color;
+    const originalTitle = h.getGroups()[0]!.title;
+
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { enabled: false } });
+    h.chrome.tabs.group.mockClear();
+    h.chrome.tabs.ungroup.mockClear();
+    h.chrome.tabGroups.update.mockClear();
+
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { minTabsPerGroup: 3 } });
+    await handleMessage({ type: 'UPDATE_SETTINGS', patch: { respectSubdomains: true } });
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { colorMode: 'fixed', fixedColor: 'orange' },
+    });
+    await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { naming: { ...DEFAULT_SETTINGS.naming, domain: '{domain} [{count}]' } },
+    });
+
+    expect(h.chrome.tabs.group).not.toHaveBeenCalled();
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+    expect(h.chrome.tabGroups.update).not.toHaveBeenCalled();
+    expect(h.getGroups()[0]).toMatchObject({
+      id: groupId,
+      color: originalColor,
+      title: originalTitle,
+    });
+    expect([h.getTab(a.id).groupId, h.getTab(b.id).groupId]).toEqual([groupId, groupId]);
+  });
 });
 
 describe('background service worker startup', () => {

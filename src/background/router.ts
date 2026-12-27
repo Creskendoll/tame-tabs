@@ -1,6 +1,10 @@
 import type { BackgroundRequest, BackgroundResponse, ShortcutInfo } from '../shared/messages';
 import type { AiAvailabilityStatus } from '../shared/messages';
-import { CHROME_GROUP_COLORS, type ManagedGroupRecord } from '../shared/types';
+import {
+  CHROME_GROUP_COLORS,
+  type ExtensionSettings,
+  type ManagedGroupRecord,
+} from '../shared/types';
 import {
   clearAiCache,
   deleteAiCacheEntry,
@@ -15,6 +19,7 @@ import {
   getWindowSnapshot,
   groupAllWindowsNow,
   groupWindowNow,
+  refreshManagedGroupColors,
   refreshManagedGroupTitles,
   refreshWindowManagedTitlesLocked,
   resetAiProvider as resetExecutorAiProvider,
@@ -78,6 +83,32 @@ function toTabIds(ids: number[]): number | [number, ...number[]] {
   return ids.length === 1 ? ids[0]! : (ids as [number, ...number[]]);
 }
 
+function categoriesAddedOrRemoved(previous: ExtensionSettings, next: ExtensionSettings): boolean {
+  const previousIds = new Set(previous.categories.map((category) => category.id));
+  const nextIds = new Set(next.categories.map((category) => category.id));
+  return previousIds.size !== nextIds.size || [...nextIds].some((id) => !previousIds.has(id));
+}
+
+function categoryPropertyChanged(
+  previous: ExtensionSettings,
+  next: ExtensionSettings,
+  field: 'color' | 'customLabel',
+): boolean {
+  const previousById = new Map<string, string | undefined>(
+    previous.categories.map((category) => [category.id, category[field]]),
+  );
+  return next.categories.some(
+    (category) =>
+      previousById.has(category.id) && previousById.get(category.id) !== category[field],
+  );
+}
+
+async function groupOpenCategoryWindows(settings: ExtensionSettings): Promise<void> {
+  if (settings.enabled && settings.autoGrouping && settings.strategy === 'category') {
+    await groupAllWindowsNow();
+  }
+}
+
 export async function handleMessage(request: BackgroundRequest): Promise<BackgroundResponse> {
   try {
     switch (request.type) {
@@ -100,15 +131,19 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
         const previous = await getSettings();
         try {
           const settings = await updateSettings(patch);
-          const strategyChanged =
-            patch.strategy !== undefined && patch.strategy !== previous.strategy;
-          const autoGroupingEnabled = patch.autoGrouping === true && !previous.autoGrouping;
-          if (
-            (strategyChanged || autoGroupingEnabled) &&
-            settings.enabled &&
-            settings.autoGrouping
-          ) {
+          const structuralChanged =
+            settings.strategy !== previous.strategy ||
+            settings.minTabsPerGroup !== previous.minTabsPerGroup ||
+            settings.respectSubdomains !== previous.respectSubdomains ||
+            settings.domainOverridesEnabled !== previous.domainOverridesEnabled ||
+            JSON.stringify(settings.domainRules) !== JSON.stringify(previous.domainRules) ||
+            categoriesAddedOrRemoved(previous, settings) ||
+            (!previous.ai.enabled && settings.ai.enabled && settings.strategy === 'category') ||
+            (!previous.autoGrouping && settings.autoGrouping);
+          let groupedAllWindows = false;
+          if (structuralChanged && settings.enabled && settings.autoGrouping) {
             await groupAllWindowsNow();
+            groupedAllWindows = true;
           }
           if (
             patch.autoPreventDuplicates === true &&
@@ -117,7 +152,18 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           ) {
             await deduplicateAllWindowsNow();
           }
-          if (patch.naming !== undefined || patch.locale !== undefined) {
+          const colorChanged =
+            settings.colorMode !== previous.colorMode ||
+            settings.fixedColor !== previous.fixedColor ||
+            categoryPropertyChanged(previous, settings, 'color');
+          if (!groupedAllWindows && colorChanged && settings.enabled) {
+            await refreshManagedGroupColors(settings);
+          }
+          const titleChanged =
+            patch.naming !== undefined ||
+            patch.locale !== undefined ||
+            categoryPropertyChanged(previous, settings, 'customLabel');
+          if (!groupedAllWindows && titleChanged && settings.enabled) {
             await refreshManagedGroupTitles(settings);
           }
           return { ok: true, data: settings };
@@ -272,7 +318,8 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           };
         }
         if (status.state === 'available') {
-          await updateSettings({ ai: { enabled: true } });
+          const settings = await updateSettings({ ai: { enabled: true } });
+          await groupOpenCategoryWindows(settings);
           return { ok: true, data: { state: 'available' } };
         }
 
@@ -286,7 +333,8 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
             throw new Error('AI model download cancelled.');
           }
           if (activeAiDownload === download) activeAiDownload = null;
-          await updateSettings({ ai: { enabled: true } });
+          const settings = await updateSettings({ ai: { enabled: true } });
+          await groupOpenCategoryWindows(settings);
           return { ok: true, data: { state: 'available' } };
         } catch (error) {
           if (activeAiDownload === download) activeAiDownload = null;
@@ -332,6 +380,7 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           };
         }
         const entry = await overrideAiCacheEntry(domain, request.categoryId);
+        await groupOpenCategoryWindows(settings);
         return { ok: true, data: entry };
       }
       case 'DELETE_AI_CACHE_ENTRY': {
