@@ -1,9 +1,9 @@
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PopupApp from '../../src/popup/App';
 import { DEFAULT_SETTINGS } from '../../src/shared/types';
-import type { UseSettingsResult } from '../../src/ui/useSettings';
+import { SettingsProvider, type UseSettingsResult } from '../../src/ui/useSettings';
 
 const mockSettings = vi.hoisted(() => ({
   current: null as unknown as UseSettingsResult,
@@ -11,18 +11,79 @@ const mockSettings = vi.hoisted(() => ({
 
 const reactState = vi.hoisted(() => ({
   feedbackOverride: null as { kind: 'success' | 'info'; message: string } | null,
+  useRealSettings: false,
+}));
+
+const hookHarness = vi.hoisted(() => ({
+  active: false,
+  slots: [] as Array<{ value?: unknown; deps?: unknown[]; cleanup?: unknown }>,
+  index: 0,
+  contextValue: null as unknown,
 }));
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
+
+  function depsChanged(previous: { deps?: unknown[] } | undefined, deps?: unknown[]): boolean {
+    if (!previous || !deps || !previous.deps) return true;
+    return deps.some((dependency, index) => dependency !== previous.deps![index]);
+  }
+
   return {
     ...actual,
     useState: ((initial: unknown) => {
+      if (hookHarness.active) {
+        const index = hookHarness.index++;
+        let slot = hookHarness.slots[index];
+        if (!slot) {
+          slot = {
+            value: typeof initial === 'function' ? (initial as () => unknown)() : initial,
+          };
+          hookHarness.slots[index] = slot;
+        }
+        const setValue = (next: unknown) => {
+          slot!.value =
+            typeof next === 'function'
+              ? (next as (previous: unknown) => unknown)(slot!.value)
+              : next;
+        };
+        return [slot.value, setValue];
+      }
       if (initial === null && reactState.feedbackOverride) {
         return [reactState.feedbackOverride, () => undefined];
       }
       return actual.useState(initial as never);
     }) as unknown as typeof actual.useState,
+    useEffect: ((effect: () => void | (() => void), deps?: unknown[]) => {
+      if (!hookHarness.active) return actual.useEffect(effect, deps as never);
+      const index = hookHarness.index++;
+      const previous = hookHarness.slots[index];
+      if (!depsChanged(previous, deps)) return;
+      if (typeof previous?.cleanup === 'function') (previous.cleanup as () => void)();
+      hookHarness.slots[index] = { value: previous?.value, deps, cleanup: effect() };
+    }) as unknown as typeof actual.useEffect,
+    useCallback: ((callback: (...args: never[]) => unknown, deps?: unknown[]) => {
+      if (!hookHarness.active) return actual.useCallback(callback as never, deps as never);
+      const index = hookHarness.index++;
+      const previous = hookHarness.slots[index];
+      if (!depsChanged(previous, deps)) return previous!.value;
+      hookHarness.slots[index] = { value: callback, deps };
+      return callback;
+    }) as unknown as typeof actual.useCallback,
+    useMemo: ((factory: () => unknown, deps?: unknown[]) => {
+      if (!hookHarness.active) return actual.useMemo(factory, deps as never);
+      const index = hookHarness.index++;
+      const previous = hookHarness.slots[index];
+      if (!depsChanged(previous, deps)) return previous!.value;
+      const value = factory();
+      hookHarness.slots[index] = { value, deps };
+      return value;
+    }) as unknown as typeof actual.useMemo,
+    useContext: ((context: unknown) => {
+      if (!hookHarness.active) return actual.useContext(context as never);
+      hookHarness.index++;
+      return hookHarness.contextValue;
+    }) as unknown as typeof actual.useContext,
   };
 });
 
@@ -30,7 +91,7 @@ vi.mock('../../src/ui/useSettings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/ui/useSettings')>();
   return {
     ...actual,
-    useSettings: () => mockSettings.current,
+    useSettings: () => (reactState.useRealSettings ? actual.useSettings() : mockSettings.current),
   };
 });
 
@@ -39,8 +100,18 @@ function renderPopup() {
 }
 
 describe('CP2 popup UI', () => {
+  afterEach(() => {
+    hookHarness.active = false;
+    hookHarness.slots = [];
+    hookHarness.index = 0;
+    hookHarness.contextValue = null;
+    reactState.useRealSettings = false;
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
     reactState.feedbackOverride = null;
+    reactState.useRealSettings = false;
     mockSettings.current = {
       settings: DEFAULT_SETTINGS,
       loading: false,
@@ -219,5 +290,54 @@ describe('CP2 popup UI', () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('Loading');
     expect(html).not.toContain('type="checkbox"');
+  });
+
+  it('hydrates SettingsProvider once and renders the hydrated locale atomically', async () => {
+    const sendMessage = vi.fn<(request: { type: string }) => Promise<unknown>>(async (request) => {
+      if (request.type === 'GET_SETTINGS') {
+        return {
+          ok: true,
+          data: {
+            ...DEFAULT_SETTINGS,
+            locale: 'de',
+            theme: 'playful',
+          },
+        };
+      }
+      return { ok: true, data: null };
+    });
+    const addListener = vi.fn<() => void>();
+    const removeListener = vi.fn<() => void>();
+    vi.stubGlobal('chrome', {
+      runtime: { sendMessage },
+      storage: { onChanged: { addListener, removeListener } },
+    });
+    hookHarness.active = true;
+    reactState.useRealSettings = true;
+
+    SettingsProvider({ children: null });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'GET_SETTINGS' });
+    expect(addListener).toHaveBeenCalledTimes(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    hookHarness.index = 0;
+    const hydrated = SettingsProvider({ children: null }) as ReactElement<{
+      value: UseSettingsResult;
+    }>;
+    const value = hydrated.props.value;
+    expect(value.loading).toBe(false);
+    expect(value.settings.locale).toBe('de');
+    expect(value.settings.theme).toBe('light');
+
+    hookHarness.contextValue = value;
+    hookHarness.slots = [];
+    hookHarness.index = 0;
+    const html = renderToStaticMarkup(PopupApp() as ReactElement);
+    expect(html).toContain('Automatische Gruppierung');
+    expect(html).toContain('Tabs jetzt gruppieren');
+    expect(html).not.toContain('Auto-Grouping');
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(addListener).toHaveBeenCalledTimes(1);
   });
 });

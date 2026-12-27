@@ -13,6 +13,21 @@ export function shouldShowReset(displayedTitle: string, defaultTitle: string | u
   return Boolean(defaultTitle) && displayedTitle !== defaultTitle;
 }
 
+interface TitleDraft {
+  value: string;
+  baseTitle: string;
+}
+
+export function shouldRefreshForTabUpdate(changeInfo: chrome.tabs.OnUpdatedInfo): boolean {
+  return (
+    changeInfo.url !== undefined ||
+    changeInfo.title !== undefined ||
+    changeInfo.status === 'complete' ||
+    changeInfo.pinned !== undefined ||
+    changeInfo.groupId !== undefined
+  );
+}
+
 export default function GroupedTabsSection({
   initialSnapshot,
 }: {
@@ -20,33 +35,108 @@ export default function GroupedTabsSection({
 }) {
   const { t } = useI18n();
   const [snapshot, setSnapshot] = useState<WindowGroupSnapshot | null>(initialSnapshot ?? null);
+  const [syncedInitialSnapshot, setSyncedInitialSnapshot] = useState(initialSnapshot);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [titles, setTitles] = useState<Record<number, string>>({});
+  const [titles, setTitles] = useState<Record<number, TitleDraft>>({});
   const renameTimers = useRef<Partial<Record<number, ReturnType<typeof setTimeout>>>>({});
+  const titlesRef = useRef<Record<number, TitleDraft>>({});
+  const focusedGroup = useRef<number | null>(null);
+  const requestSeq = useRef(0);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  if (initialSnapshot !== syncedInitialSnapshot) {
+    setSyncedInitialSnapshot(initialSnapshot);
+    if (initialSnapshot) setSnapshot(initialSnapshot);
+  }
+
+  const applySnapshot = useCallback((nextSnapshot: WindowGroupSnapshot) => {
+    setSnapshot(nextSnapshot);
+    setError(null);
+    const current = titlesRef.current;
+    const ids = new Set(nextSnapshot.groups.map((group) => group.groupId));
+    const next: Record<number, TitleDraft> = {};
+    let changed = false;
+    for (const group of nextSnapshot.groups) {
+      const draft = current[group.groupId];
+      if (!draft) continue;
+      if (
+        draft.baseTitle === group.title ||
+        renameTimers.current[group.groupId] !== undefined ||
+        focusedGroup.current === group.groupId
+      ) {
+        next[group.groupId] = draft;
+      } else {
+        changed = true;
+      }
+    }
+    for (const key of Object.keys(current)) {
+      if (!ids.has(Number(key))) changed = true;
+    }
+    if (changed) {
+      titlesRef.current = next;
+      setTitles(next);
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
+    const seq = ++requestSeq.current;
     setLoading(true);
     const response = await sendBackgroundRequest<WindowGroupSnapshot>({
       type: 'GET_WINDOW_SNAPSHOT',
     });
+    if (seq !== requestSeq.current) return;
     if (response.ok) {
-      setSnapshot(response.data);
-      setError(null);
+      applySnapshot(response.data);
     } else {
       setError(response.error.message);
     }
     setLoading(false);
-  }, []);
+  }, [applySnapshot]);
+
+  const scheduleRefresh = useCallback(() => {
+    if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(() => {
+      refreshTimer.current = null;
+      void refresh();
+    }, 150);
+  }, [refresh]);
+
+  const renameGroup = useCallback(
+    async (groupId: number, rawTitle: string): Promise<boolean> => {
+      const title = normalizeGroupTitle(rawTitle);
+      if (!title) return false;
+      const response = await sendBackgroundRequest<unknown>({
+        type: 'RENAME_MANAGED_GROUP',
+        groupId,
+        title,
+      });
+      if (!response.ok) {
+        setError(response.error.message);
+        return false;
+      }
+      setError(null);
+      await refresh();
+      const currentDraft = titlesRef.current[groupId];
+      if (normalizeGroupTitle(currentDraft?.value ?? '') === title) {
+        const next = { ...titlesRef.current };
+        delete next[groupId];
+        titlesRef.current = next;
+        setTitles(next);
+      }
+      return true;
+    },
+    [refresh],
+  );
 
   useEffect(() => {
     let active = true;
+    const seq = ++requestSeq.current;
     void sendBackgroundRequest<WindowGroupSnapshot>({ type: 'GET_WINDOW_SNAPSHOT' }).then(
       (response) => {
-        if (!active) return;
+        if (!active || seq !== requestSeq.current) return;
         if (response.ok) {
-          setSnapshot(response.data);
-          setError(null);
+          applySnapshot(response.data);
         } else {
           setError(response.error.message);
         }
@@ -55,44 +145,49 @@ export default function GroupedTabsSection({
     return () => {
       active = false;
     };
-  }, []);
+  }, [applySnapshot]);
 
   useEffect(() => {
     if (typeof chrome === 'undefined') return;
-    const onStorageChanged = (
-      changes: Record<string, chrome.storage.StorageChange>,
-      areaName: string,
-    ) => {
-      if (areaName !== 'local') return;
-      if ('tt_managed_groups' in changes || 'tt_settings' in changes) void refresh();
+    const onTabsUpdated = (_tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo) => {
+      if (shouldRefreshForTabUpdate(changeInfo)) scheduleRefresh();
     };
-    const onTabsChanged = () => void refresh();
-    const onGroupsChanged = () => void refresh();
+    const onTabsChanged = () => scheduleRefresh();
+    const onGroupsChanged = () => scheduleRefresh();
 
-    chrome.storage?.onChanged?.addListener(onStorageChanged);
-    chrome.tabs?.onUpdated?.addListener(onTabsChanged);
+    chrome.tabs?.onUpdated?.addListener(onTabsUpdated);
     chrome.tabs?.onRemoved?.addListener(onTabsChanged);
     chrome.tabGroups?.onUpdated?.addListener(onGroupsChanged);
     chrome.tabGroups?.onRemoved?.addListener(onGroupsChanged);
     chrome.tabGroups?.onCreated?.addListener(onGroupsChanged);
 
     return () => {
-      chrome.storage?.onChanged?.removeListener(onStorageChanged);
-      chrome.tabs?.onUpdated?.removeListener(onTabsChanged);
+      if (refreshTimer.current !== null) {
+        clearTimeout(refreshTimer.current);
+        refreshTimer.current = null;
+      }
+      chrome.tabs?.onUpdated?.removeListener(onTabsUpdated);
       chrome.tabs?.onRemoved?.removeListener(onTabsChanged);
       chrome.tabGroups?.onUpdated?.removeListener(onGroupsChanged);
       chrome.tabGroups?.onRemoved?.removeListener(onGroupsChanged);
       chrome.tabGroups?.onCreated?.removeListener(onGroupsChanged);
     };
-  }, [refresh]);
+  }, [scheduleRefresh]);
 
   useEffect(
     () => () => {
+      const pendingIds = Object.keys(renameTimers.current);
       for (const timer of Object.values(renameTimers.current)) {
         if (timer !== undefined) clearTimeout(timer);
       }
+      renameTimers.current = {};
+      for (const id of pendingIds) {
+        const groupId = Number(id);
+        const value = titlesRef.current[groupId]?.value;
+        if (value !== undefined) void renameGroup(groupId, value);
+      }
     },
-    [],
+    [renameGroup],
   );
 
   async function runAction(request: BackgroundRequest): Promise<boolean> {
@@ -106,31 +201,19 @@ export default function GroupedTabsSection({
     return true;
   }
 
-  async function renameGroup(groupId: number, rawTitle: string): Promise<boolean> {
-    const title = normalizeGroupTitle(rawTitle);
-    if (!title) return false;
-    const response = await sendBackgroundRequest<unknown>({
-      type: 'RENAME_MANAGED_GROUP',
-      groupId,
-      title,
-    });
-    if (!response.ok) {
-      setError(response.error.message);
-      return false;
-    }
-    setError(null);
-    await refresh();
-    setTitles((previous) => {
-      if (normalizeGroupTitle(previous[groupId] ?? '') !== title) return previous;
-      const next = { ...previous };
-      delete next[groupId];
-      return next;
-    });
-    return true;
+  function flushRename(groupId: number) {
+    const timer = renameTimers.current[groupId];
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    delete renameTimers.current[groupId];
+    const value = titlesRef.current[groupId]?.value;
+    if (value !== undefined) void renameGroup(groupId, value);
   }
 
-  function handleTitleChange(groupId: number, value: string) {
-    setTitles((previous) => ({ ...previous, [groupId]: value }));
+  function handleTitleChange(groupId: number, value: string, baseTitle: string) {
+    const next = { ...titlesRef.current, [groupId]: { value, baseTitle } };
+    titlesRef.current = next;
+    setTitles(next);
     const existingTimer = renameTimers.current[groupId];
     if (existingTimer !== undefined) clearTimeout(existingTimer);
     if (!normalizeGroupTitle(value)) {
@@ -139,7 +222,8 @@ export default function GroupedTabsSection({
     }
     renameTimers.current[groupId] = setTimeout(() => {
       delete renameTimers.current[groupId];
-      void renameGroup(groupId, value);
+      const pending = titlesRef.current[groupId];
+      if (pending !== undefined) void renameGroup(groupId, pending.value);
     }, 150);
   }
 
@@ -150,12 +234,12 @@ export default function GroupedTabsSection({
       clearTimeout(existingTimer);
       delete renameTimers.current[groupId];
     }
-    setTitles((previous) => {
-      if (!(groupId in previous)) return previous;
-      const next = { ...previous };
+    if (groupId in titlesRef.current) {
+      const next = { ...titlesRef.current };
       delete next[groupId];
-      return next;
-    });
+      titlesRef.current = next;
+      setTitles(next);
+    }
     void renameGroup(groupId, defaultTitle);
   }
 
@@ -202,7 +286,9 @@ export default function GroupedTabsSection({
               <div className="space-y-3">
                 {snapshot.groups.map((group) => {
                   const managed = group.managedByTameTabs;
-                  const displayedTitle = titles[group.groupId] ?? group.title;
+                  const draft = titles[group.groupId];
+                  const displayedTitle =
+                    draft && draft.baseTitle === group.title ? draft.value : group.title;
                   const showReset = managed && shouldShowReset(displayedTitle, group.defaultTitle);
                   return (
                     <article key={group.groupId} className="rounded-box border border-base-300 p-3">
@@ -238,8 +324,22 @@ export default function GroupedTabsSection({
                                 className="input input-bordered input-xs w-48"
                                 aria-label={t('grouped.groupTitleAria')}
                                 value={displayedTitle}
+                                onFocus={() => {
+                                  focusedGroup.current = group.groupId;
+                                }}
+                                onBlur={() => {
+                                  focusedGroup.current = null;
+                                  flushRename(group.groupId);
+                                  const draft = titlesRef.current[group.groupId];
+                                  if (draft && !normalizeGroupTitle(draft.value)) {
+                                    const next = { ...titlesRef.current };
+                                    delete next[group.groupId];
+                                    titlesRef.current = next;
+                                    setTitles(next);
+                                  }
+                                }}
                                 onChange={(event) =>
-                                  handleTitleChange(group.groupId, event.target.value)
+                                  handleTitleChange(group.groupId, event.target.value, group.title)
                                 }
                               />
                               {showReset ? (

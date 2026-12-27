@@ -1,6 +1,6 @@
-import { createElement } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   type ExtensionSettings,
@@ -9,6 +9,80 @@ import {
 import type { WindowGroupSnapshot } from '../../src/shared/messages';
 
 let mockSettings: ExtensionSettings = DEFAULT_SETTINGS;
+let mockSendBackgroundRequest: (request: unknown) => Promise<unknown> = async () => ({
+  ok: false,
+  error: { code: 'INTERNAL_ERROR', message: 'Extension messaging is unavailable.' },
+});
+
+const reactHooks = vi.hoisted(() => ({
+  active: false,
+  slots: [] as Array<{ value?: unknown; deps?: unknown[]; cleanup?: unknown }>,
+  index: 0,
+}));
+
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+
+  function depsChanged(previous: { deps?: unknown[] } | undefined, deps?: unknown[]): boolean {
+    if (!previous || !deps || !previous.deps) return true;
+    return deps.some((dependency, index) => dependency !== previous.deps![index]);
+  }
+
+  return {
+    ...actual,
+    useState: ((initial: unknown) => {
+      if (!reactHooks.active) return actual.useState(initial as never);
+      const index = reactHooks.index++;
+      let slot = reactHooks.slots[index];
+      if (!slot) {
+        slot = {
+          value: typeof initial === 'function' ? (initial as () => unknown)() : initial,
+        };
+        reactHooks.slots[index] = slot;
+      }
+      const setValue = (next: unknown) => {
+        slot!.value =
+          typeof next === 'function' ? (next as (previous: unknown) => unknown)(slot!.value) : next;
+      };
+      return [slot.value, setValue];
+    }) as unknown as typeof actual.useState,
+    useRef: ((initial: unknown) => {
+      if (!reactHooks.active) return actual.useRef(initial as never);
+      const index = reactHooks.index++;
+      let slot = reactHooks.slots[index];
+      if (!slot) {
+        slot = { value: { current: initial } };
+        reactHooks.slots[index] = slot;
+      }
+      return slot.value as never;
+    }) as unknown as typeof actual.useRef,
+    useEffect: ((effect: () => void | (() => void), deps?: unknown[]) => {
+      if (!reactHooks.active) return actual.useEffect(effect, deps as never);
+      const index = reactHooks.index++;
+      const previous = reactHooks.slots[index];
+      if (!depsChanged(previous, deps)) return;
+      if (typeof previous?.cleanup === 'function') (previous.cleanup as () => void)();
+      reactHooks.slots[index] = { value: previous?.value, deps, cleanup: effect() };
+    }) as unknown as typeof actual.useEffect,
+    useCallback: ((callback: (...args: never[]) => unknown, deps?: unknown[]) => {
+      if (!reactHooks.active) return actual.useCallback(callback as never, deps as never);
+      const index = reactHooks.index++;
+      const previous = reactHooks.slots[index];
+      if (!depsChanged(previous, deps)) return previous!.value;
+      reactHooks.slots[index] = { value: callback, deps };
+      return callback;
+    }) as unknown as typeof actual.useCallback,
+    useMemo: ((factory: () => unknown, deps?: unknown[]) => {
+      if (!reactHooks.active) return actual.useMemo(factory, deps as never);
+      const index = reactHooks.index++;
+      const previous = reactHooks.slots[index];
+      if (!depsChanged(previous, deps)) return previous!.value;
+      const value = factory();
+      reactHooks.slots[index] = { value, deps };
+      return value;
+    }) as unknown as typeof actual.useMemo,
+  };
+});
 
 vi.mock('../../src/ui/useSettings', () => ({
   useSettings: () => ({
@@ -20,18 +94,59 @@ vi.mock('../../src/ui/useSettings', () => ({
       return mockSettings;
     },
   }),
-  sendBackgroundRequest: async () => ({
-    ok: false,
-    error: { code: 'INTERNAL_ERROR', message: 'Extension messaging is unavailable.' },
-  }),
+  sendBackgroundRequest: (request: unknown) => mockSendBackgroundRequest(request),
 }));
 
 import DomainRulesSection from '../../src/options/sections/DomainRulesSection';
-import GroupedTabsSection from '../../src/options/sections/GroupedTabsSection';
+import GroupedTabsSection, {
+  shouldRefreshForTabUpdate,
+} from '../../src/options/sections/GroupedTabsSection';
 
 beforeEach(() => {
   mockSettings = DEFAULT_SETTINGS;
+  mockSendBackgroundRequest = async () => ({
+    ok: false,
+    error: { code: 'INTERNAL_ERROR', message: 'Extension messaging is unavailable.' },
+  });
+  reactHooks.active = false;
+  reactHooks.slots = [];
+  reactHooks.index = 0;
 });
+
+afterEach(() => {
+  reactHooks.active = false;
+  reactHooks.slots = [];
+  reactHooks.index = 0;
+  vi.useRealTimers();
+});
+
+interface TestProps {
+  'aria-label'?: string;
+  value?: string;
+  children?: ReactNode;
+  onClick?: () => void;
+  onChange?: (event: { target: { value?: string } }) => void;
+  onBlur?: () => void;
+}
+
+type TestElement = ReactElement<TestProps>;
+
+function findElement(
+  node: ReactNode,
+  predicate: (element: TestElement) => boolean,
+): TestElement | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findElement(child, predicate);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!isValidElement(node)) return null;
+  const element = node as TestElement;
+  if (predicate(element)) return element;
+  return findElement(element.props.children, predicate);
+}
 
 describe('GroupedTabsSection color indicators and badges', () => {
   it('renders one left-side ColorPicker and no Tame Tabs badge for managed groups', () => {
@@ -174,5 +289,167 @@ describe('DomainRulesSection built-in category colors', () => {
     };
     const html = renderToStaticMarkup(createElement(DomainRulesSection));
     expect(html).not.toContain('>Reset<');
+  });
+});
+
+function makeSnapshot(title: string): WindowGroupSnapshot {
+  return {
+    windowId: 1,
+    groups: [
+      {
+        groupId: 200,
+        title,
+        color: 'blue',
+        collapsed: false,
+        managedByTameTabs: true,
+        defaultTitle: 'Old',
+        tabs: [],
+      },
+    ],
+    ungroupedEligibleCount: 0,
+  };
+}
+
+describe('GroupedTabsSection refresh filtering, sequencing, and rename flushing', () => {
+  it('refreshes only on url, title, completed status, pinned, or groupId updates', () => {
+    expect(shouldRefreshForTabUpdate({})).toBe(false);
+    expect(shouldRefreshForTabUpdate({ audible: true, favIconUrl: 'icon.png' })).toBe(false);
+    expect(shouldRefreshForTabUpdate({ status: 'loading' })).toBe(false);
+    expect(shouldRefreshForTabUpdate({ url: 'https://example.com' })).toBe(true);
+    expect(shouldRefreshForTabUpdate({ title: 'Example' })).toBe(true);
+    expect(shouldRefreshForTabUpdate({ status: 'complete' })).toBe(true);
+    expect(shouldRefreshForTabUpdate({ pinned: false })).toBe(true);
+    expect(shouldRefreshForTabUpdate({ groupId: -1 })).toBe(true);
+  });
+
+  it('discards stale GET_WINDOW_SNAPSHOT responses', async () => {
+    const pending: Array<(value: unknown) => void> = [];
+    mockSendBackgroundRequest = vi.fn<() => Promise<unknown>>(
+      () =>
+        new Promise((resolve) => {
+          pending.push(resolve);
+        }),
+    );
+    reactHooks.active = true;
+    const render = () => {
+      reactHooks.index = 0;
+      return GroupedTabsSection({
+        initialSnapshot: makeSnapshot('Initial'),
+      }) as unknown as TestElement;
+    };
+
+    let tree = render();
+    expect(mockSendBackgroundRequest).toHaveBeenCalledTimes(1);
+    const refreshButton = findElement(
+      tree,
+      (element) => element.type === 'button' && element.props.children === 'Refresh',
+    );
+    refreshButton?.props.onClick?.();
+    expect(mockSendBackgroundRequest).toHaveBeenCalledTimes(2);
+
+    pending[1]?.({ ok: true, data: makeSnapshot('New') });
+    await Promise.resolve();
+    await Promise.resolve();
+    pending[0]?.({ ok: true, data: makeSnapshot('Stale') });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    tree = render();
+    const input = findElement(
+      tree,
+      (element) => element.type === 'input' && element.props['aria-label'] === 'Group title',
+    );
+    expect(input?.props.value).toBe('New');
+  });
+
+  it('flushes pending debounced renames immediately on blur', async () => {
+    mockSendBackgroundRequest = vi.fn<(request: unknown) => Promise<unknown>>(async (request) => {
+      if ((request as { type: string }).type === 'RENAME_MANAGED_GROUP') {
+        return { ok: true, data: null };
+      }
+      return { ok: true, data: makeSnapshot('Old') };
+    });
+    reactHooks.active = true;
+    const render = () => {
+      reactHooks.index = 0;
+      return GroupedTabsSection({
+        initialSnapshot: makeSnapshot('Old'),
+      }) as unknown as TestElement;
+    };
+
+    let tree = render();
+    await Promise.resolve();
+    await Promise.resolve();
+    tree = render();
+    let input = findElement(
+      tree,
+      (element) => element.type === 'input' && element.props['aria-label'] === 'Group title',
+    );
+    input?.props.onChange?.({ target: { value: 'Renamed' } });
+    expect(mockSendBackgroundRequest).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'RENAME_MANAGED_GROUP' }),
+    );
+
+    tree = render();
+    input = findElement(
+      tree,
+      (element) => element.type === 'input' && element.props['aria-label'] === 'Group title',
+    );
+    input?.props.onBlur?.();
+    expect(mockSendBackgroundRequest).toHaveBeenCalledWith({
+      type: 'RENAME_MANAGED_GROUP',
+      groupId: 200,
+      title: 'Renamed',
+    });
+  });
+
+  it('syncs external title changes while not dirty', async () => {
+    let snapshotTitle = 'Old';
+    mockSendBackgroundRequest = vi.fn<(request: unknown) => Promise<unknown>>(async (request) => {
+      if ((request as { type: string }).type === 'GET_WINDOW_SNAPSHOT') {
+        return { ok: true, data: makeSnapshot(snapshotTitle) };
+      }
+      return { ok: true, data: null };
+    });
+    vi.useFakeTimers();
+    reactHooks.active = true;
+    const render = () => {
+      reactHooks.index = 0;
+      return GroupedTabsSection({
+        initialSnapshot: makeSnapshot('Old'),
+      }) as unknown as TestElement;
+    };
+
+    let tree = render();
+    await Promise.resolve();
+    await Promise.resolve();
+    tree = render();
+    let input = findElement(
+      tree,
+      (element) => element.type === 'input' && element.props['aria-label'] === 'Group title',
+    );
+    expect(input?.props.value).toBe('Old');
+    input?.props.onChange?.({ target: { value: 'Draft' } });
+    tree = render();
+    input = findElement(
+      tree,
+      (element) => element.type === 'input' && element.props['aria-label'] === 'Group title',
+    );
+    expect(input?.props.value).toBe('Draft');
+
+    snapshotTitle = 'External';
+    const refreshButton = findElement(
+      tree,
+      (element) => element.type === 'button' && element.props.children === 'Refresh',
+    );
+    refreshButton?.props.onClick?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    tree = render();
+    input = findElement(
+      tree,
+      (element) => element.type === 'input' && element.props['aria-label'] === 'Group title',
+    );
+    expect(input?.props.value).toBe('External');
   });
 });

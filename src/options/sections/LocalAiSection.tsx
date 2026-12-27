@@ -10,6 +10,10 @@ function clampProgress(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
+export function shouldApplyAiStatus(next: AiAvailabilityStatus, downloadActive: boolean): boolean {
+  return !(next.state === 'downloadable' && downloadActive);
+}
+
 export function sortAiCacheEntries(entries: AiCacheEntry[]): AiCacheEntry[] {
   return [...entries].sort(
     (left, right) => right.updatedAt - left.updatedAt || left.domain.localeCompare(right.domain),
@@ -60,6 +64,12 @@ export default function LocalAiSection() {
   const [search, setSearch] = useState('');
   const [confirmingClear, setConfirmingClear] = useState(false);
   const cancelRequested = useRef(false);
+  const busyRef = useRef(false);
+
+  function updateBusy(next: boolean) {
+    busyRef.current = next;
+    setBusy(next);
+  }
 
   const refreshStatus = useCallback(async () => {
     const response = await sendBackgroundRequest<AiAvailabilityStatus>({
@@ -107,7 +117,9 @@ export default function LocalAiSection() {
         type: 'GET_AI_STATUS',
       });
       if (!active) return;
-      if (response.ok) setStatus(response.data);
+      if (response.ok && shouldApplyAiStatus(response.data, busyRef.current)) {
+        setStatus(response.data);
+      }
     };
     const timer = setInterval(() => void poll(), 300);
     void poll();
@@ -120,20 +132,20 @@ export default function LocalAiSection() {
   async function handleToggle(enable: boolean) {
     setAiError(null);
     if (!enable) {
-      setBusy(true);
+      updateBusy(true);
       await updateSettings({ ai: { enabled: false } });
-      setBusy(false);
+      updateBusy(false);
       return;
     }
     cancelRequested.current = false;
-    setBusy(true);
+    updateBusy(true);
     if (status?.state === 'downloadable' || status?.state === 'downloading') {
       setStatus({ state: 'downloading', downloadProgress: 0 });
     }
     const response = await sendBackgroundRequest<{ state: string }>({
       type: 'ENABLE_AI_AND_DOWNLOAD',
     });
-    setBusy(false);
+    updateBusy(false);
     if (response.ok) {
       setStatus({ state: 'available' });
       return;

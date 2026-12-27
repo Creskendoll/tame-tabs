@@ -36,6 +36,8 @@
   "strategy.respectSubdomains": "Alt alan adlarına saygı göster",
   "strategy.respectSubdomainsOn": "Alt alan adları ayrı gruplanır",
   "strategy.respectSubdomainsOff": "Alt alan adları temel alan adıyla birleştirilir",
+  "strategy.activeOverridesNotice": "{count} alan adı kuralı etkin",
+  "strategy.activeOverridesToggleAria": "Alan adı kuralları etkin",
   "strategy.colorMode": "Grup renk modu",
   "colorMode.deterministic": "Belirlenimci",
   "colorMode.roundRobin": "Sıralı dönüşümlü",
