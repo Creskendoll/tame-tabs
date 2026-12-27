@@ -1,19 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { BackgroundRequest, BackgroundResponse } from '../shared/messages';
+import { normalizeSettings } from '../shared/settings';
 import { DEFAULT_SETTINGS, type ExtensionSettings } from '../shared/types';
 
 export const SETTINGS_STORAGE_KEY = 'tt_settings';
-
-function mergeSettings(raw: unknown): ExtensionSettings {
-  if (raw === null || typeof raw !== 'object') return DEFAULT_SETTINGS;
-  const input = raw as Partial<ExtensionSettings>;
-  return {
-    ...DEFAULT_SETTINGS,
-    ...input,
-    naming: { ...DEFAULT_SETTINGS.naming, ...(input.naming ?? {}) },
-    ai: { ...DEFAULT_SETTINGS.ai, ...(input.ai ?? {}) },
-  };
-}
 
 export async function sendBackgroundRequest<T>(
   request: BackgroundRequest,
@@ -48,19 +46,19 @@ function hasChromeRuntime(): boolean {
   return typeof chrome !== 'undefined' && Boolean(chrome.runtime?.sendMessage);
 }
 
-export function useSettings(): UseSettingsResult {
+function useSettingsStore(enabled: boolean): UseSettingsResult {
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
-  const [loading, setLoading] = useState<boolean>(() => hasChromeRuntime());
+  const [loading, setLoading] = useState<boolean>(() => enabled && hasChromeRuntime());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!hasChromeRuntime()) return;
+    if (!enabled || !hasChromeRuntime()) return;
     let active = true;
     void (async () => {
       const response = await sendBackgroundRequest<ExtensionSettings>({ type: 'GET_SETTINGS' });
       if (!active) return;
       if (response.ok) {
-        setSettings(mergeSettings(response.data));
+        setSettings(normalizeSettings(response.data));
       } else {
         setError(response.error.message);
       }
@@ -71,7 +69,7 @@ export function useSettings(): UseSettingsResult {
       if (areaName !== 'local') return;
       const change = changes[SETTINGS_STORAGE_KEY];
       if (!change) return;
-      setSettings(mergeSettings(change.newValue));
+      setSettings(normalizeSettings(change.newValue));
       setLoading(false);
     };
     chrome.storage?.onChanged?.addListener(onChanged);
@@ -80,7 +78,7 @@ export function useSettings(): UseSettingsResult {
       active = false;
       chrome.storage?.onChanged?.removeListener(onChanged);
     };
-  }, []);
+  }, [enabled]);
 
   const updateSettings = useCallback(
     async (patch: Partial<ExtensionSettings>): Promise<ExtensionSettings | null> => {
@@ -90,7 +88,7 @@ export function useSettings(): UseSettingsResult {
         patch,
       });
       if (response.ok) {
-        const next = mergeSettings(response.data);
+        const next = normalizeSettings(response.data);
         setSettings(next);
         return next;
       }
@@ -101,4 +99,17 @@ export function useSettings(): UseSettingsResult {
   );
 
   return { settings, loading, error, updateSettings };
+}
+
+const SettingsContext = createContext<UseSettingsResult | null>(null);
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const value = useSettingsStore(true);
+  return createElement(SettingsContext.Provider, { value }, children);
+}
+
+export function useSettings(): UseSettingsResult {
+  const context = useContext(SettingsContext);
+  const standalone = useSettingsStore(context === null);
+  return context ?? standalone;
 }

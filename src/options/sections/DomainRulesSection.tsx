@@ -19,7 +19,7 @@ const BUILTIN_DEFAULT_COLORS = new Map<string, ChromeGroupColor>(
   ),
 );
 
-function normalizeDomainInput(value: string): string {
+export function normalizeDomainInput(value: string): string {
   const trimmed = value.trim().toLowerCase();
   if (!trimmed) return '';
   if (trimmed.includes('://')) {
@@ -30,6 +30,69 @@ function normalizeDomainInput(value: string): string {
     }
   }
   return trimmed.split('/')[0]!.replace(/\.$/, '');
+}
+
+export function mergeDomainRule(
+  rules: DomainCategoryRule[],
+  rule: DomainCategoryRule,
+  editedIndex?: number,
+): DomainCategoryRule[] {
+  const domain = rule.domain.toLowerCase();
+  const collisionIndex = rules.findIndex(
+    (existing, index) => index !== editedIndex && existing.domain.toLowerCase() === domain,
+  );
+  if (editedIndex === undefined) {
+    if (collisionIndex !== -1) {
+      return rules.map((existing, index) => (index === collisionIndex ? rule : existing));
+    }
+    return [...rules, rule];
+  }
+  if (collisionIndex !== -1) {
+    return rules
+      .map((existing, index) => (index === collisionIndex ? rule : existing))
+      .filter((_, index) => index !== editedIndex);
+  }
+  return rules.map((existing, index) => (index === editedIndex ? rule : existing));
+}
+
+interface DraftInputProps {
+  value: string;
+  ariaLabel: string;
+  className: string;
+  placeholder?: string;
+  commit: (raw: string) => string;
+}
+
+export function DraftInput({ value, ariaLabel, className, placeholder, commit }: DraftInputProps) {
+  const [draft, setDraft] = useState(value);
+  const [syncedValue, setSyncedValue] = useState(value);
+
+  if (value !== syncedValue) {
+    setSyncedValue(value);
+    setDraft(value);
+  }
+
+  function commitDraft() {
+    setDraft(commit(draft));
+  }
+
+  return (
+    <input
+      type="text"
+      className={className}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commitDraft}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          commitDraft();
+        }
+      }}
+    />
+  );
 }
 
 export default function DomainRulesSection() {
@@ -56,7 +119,19 @@ export default function DomainRulesSection() {
       includeSubdomains: newRuleIncludeSubdomains,
     };
     setDomainInput('');
-    void updateSettings({ domainRules: [...domainRules, rule] });
+    void updateSettings({ domainRules: mergeDomainRule(domainRules, rule) });
+  }
+
+  function commitRuleDomain(index: number, raw: string): string {
+    const current = domainRules[index];
+    if (!current) return raw;
+    const domain = normalizeDomainInput(raw);
+    if (!domain) return current.domain;
+    if (domain === current.domain.toLowerCase()) return current.domain;
+    void updateSettings({
+      domainRules: mergeDomainRule(domainRules, { ...current, domain }, index),
+    });
+    return domain;
   }
 
   function updateRule(index: number, patch: Partial<DomainCategoryRule>) {
@@ -83,6 +158,15 @@ export default function DomainRulesSection() {
       category.id === categoryId ? { ...category, ...patch } : category,
     );
     void updateSettings({ categories: next });
+  }
+
+  function commitCategoryLabel(categoryId: string, raw: string): string {
+    const category = categories.find((candidate) => candidate.id === categoryId);
+    const current = category?.customLabel ?? '';
+    const label = raw.trim();
+    if (!label) return current;
+    if (label !== current) updateCategory(categoryId, { customLabel: label });
+    return label;
   }
 
   function handleDeleteCategory(categoryId: string) {
@@ -150,16 +234,11 @@ export default function DomainRulesSection() {
                 domainRules.map((rule, index) => (
                   <tr key={`${rule.domain}-${index}`}>
                     <td>
-                      <input
-                        type="text"
+                      <DraftInput
                         className="input input-bordered input-xs w-44"
-                        aria-label={t('domains.ruleDomainAria')}
+                        ariaLabel={t('domains.ruleDomainAria')}
                         value={rule.domain}
-                        onChange={(event) =>
-                          updateRule(index, {
-                            domain: normalizeDomainInput(event.target.value),
-                          })
-                        }
+                        commit={(raw) => commitRuleDomain(index, raw)}
                       />
                     </td>
                     <td>
@@ -203,7 +282,13 @@ export default function DomainRulesSection() {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 p-4">
+        <form
+          className="flex flex-wrap items-end gap-3 rounded-box border border-base-300 p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleAddRule();
+          }}
+        >
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium opacity-70">{t('domains.domain')}</span>
             <input
@@ -239,10 +324,10 @@ export default function DomainRulesSection() {
             />
             {t('domains.includeSubdomains')}
           </label>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleAddRule}>
+          <button type="submit" className="btn btn-primary btn-sm">
             {t('domains.addRule')}
           </button>
-        </div>
+        </form>
 
         <div className="space-y-3 rounded-box border border-base-300 p-4">
           <div>
@@ -271,14 +356,11 @@ export default function DomainRulesSection() {
                         {category.builtIn ? (
                           <span className="font-medium">{categoryLabel(category)}</span>
                         ) : (
-                          <input
-                            type="text"
+                          <DraftInput
                             className="input input-bordered input-xs w-44"
-                            aria-label={t('domains.customCategoryLabelAria')}
+                            ariaLabel={t('domains.customCategoryLabelAria')}
                             value={category.customLabel ?? ''}
-                            onChange={(event) =>
-                              updateCategory(category.id, { customLabel: event.target.value })
-                            }
+                            commit={(raw) => commitCategoryLabel(category.id, raw)}
                           />
                         )}
                       </td>
@@ -327,7 +409,13 @@ export default function DomainRulesSection() {
             </table>
           </div>
 
-          <div className="flex flex-wrap items-end gap-3">
+          <form
+            className="flex flex-wrap items-end gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleAddCategory();
+            }}
+          >
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium opacity-70">{t('domains.newCategory')}</span>
               <input
@@ -348,10 +436,10 @@ export default function DomainRulesSection() {
                 showLabel
               />
             </div>
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleAddCategory}>
+            <button type="submit" className="btn btn-primary btn-sm">
               {t('domains.addCategory')}
             </button>
-          </div>
+          </form>
         </div>
       </div>
     </section>

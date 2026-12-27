@@ -71,6 +71,21 @@ describe('CP6.1 i18n catalogs', () => {
       }
     }
   });
+
+  it('interpolates the active domain overrides notice and labels its toggle in every locale', () => {
+    for (const [locale, catalog] of Object.entries(CATALOGS) as Array<
+      [SupportedLocale, Record<string, string>]
+    >) {
+      expect(catalog['strategy.activeOverridesNotice']).toContain('{count}');
+      expect(translate(locale, 'strategy.activeOverridesNotice', { count: 2 })).toContain('2');
+      expect(translate(locale, 'strategy.activeOverridesNotice', { count: 2 })).not.toContain(
+        '{count}',
+      );
+      expect((catalog['strategy.activeOverridesToggleAria'] ?? '').trim().length).toBeGreaterThan(
+        0,
+      );
+    }
+  });
 });
 
 describe('CP6.1 locale resolution', () => {

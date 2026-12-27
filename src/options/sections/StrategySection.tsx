@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { type ColorMode, type GroupingStrategy } from '../../shared/types';
 import { ColorPicker } from '../../ui/ColorPicker';
 import { useI18n } from '../../ui/useI18n';
@@ -72,6 +73,31 @@ function StrategyIcon({ strategy }: { strategy: GroupingStrategy }) {
 export default function StrategySection() {
   const { settings, error, updateSettings } = useSettings();
   const { t } = useI18n();
+  const [minTabsDraft, setMinTabsDraft] = useState(String(settings.minTabsPerGroup));
+  const [syncedMinTabs, setSyncedMinTabs] = useState(settings.minTabsPerGroup);
+
+  if (settings.minTabsPerGroup !== syncedMinTabs) {
+    setSyncedMinTabs(settings.minTabsPerGroup);
+    setMinTabsDraft(String(settings.minTabsPerGroup));
+  }
+
+  function commitMinTabs() {
+    const value = Number(minTabsDraft);
+    if (Number.isInteger(value) && value >= 2) {
+      setMinTabsDraft(String(value));
+      if (value !== settings.minTabsPerGroup) void updateSettings({ minTabsPerGroup: value });
+      return;
+    }
+    setMinTabsDraft(String(settings.minTabsPerGroup));
+  }
+
+  function stepMinTabs(delta: number) {
+    const parsed = Number(minTabsDraft);
+    const base = Number.isInteger(parsed) && parsed >= 2 ? parsed : settings.minTabsPerGroup;
+    const next = Math.max(2, base + delta);
+    setMinTabsDraft(String(next));
+    if (next !== settings.minTabsPerGroup) void updateSettings({ minTabsPerGroup: next });
+  }
 
   return (
     <section id="strategy" className="card card-border scroll-mt-44 bg-base-100 shadow-sm">
@@ -139,11 +165,32 @@ export default function StrategySection() {
               min={2}
               step={1}
               className="input input-bordered input-sm w-20 text-center"
-              value={settings.minTabsPerGroup}
+              value={minTabsDraft}
               onChange={(event) => {
-                const value = Number(event.target.value);
-                if (Number.isInteger(value) && value >= 2) {
-                  void updateSettings({ minTabsPerGroup: value });
+                setMinTabsDraft(event.target.value);
+                // Native number steppers fire a plain Event rather than an InputEvent.
+                if (
+                  event.nativeEvent &&
+                  typeof InputEvent !== 'undefined' &&
+                  !(event.nativeEvent instanceof InputEvent)
+                ) {
+                  const value = Number(event.target.value);
+                  if (Number.isInteger(value) && value >= 2 && value !== settings.minTabsPerGroup) {
+                    void updateSettings({ minTabsPerGroup: value });
+                  }
+                }
+              }}
+              onBlur={commitMinTabs}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  commitMinTabs();
+                } else if (event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  stepMinTabs(1);
+                } else if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  stepMinTabs(-1);
                 }
               }}
             />
@@ -167,6 +214,28 @@ export default function StrategySection() {
                   checked={settings.respectSubdomains}
                   onChange={(event) =>
                     void updateSettings({ respectSubdomains: event.target.checked })
+                  }
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {settings.strategy !== 'category' && settings.domainRules.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+              <span className="min-w-0 text-sm font-medium">
+                {t('strategy.activeOverridesNotice', { count: settings.domainRules.length })}
+              </span>
+              <label className="flex cursor-pointer items-center gap-2.5">
+                <span className="text-xs opacity-60">
+                  {settings.domainOverridesEnabled ? t('common.on') : t('common.off')}
+                </span>
+                <input
+                  type="checkbox"
+                  className="toggle toggle-primary"
+                  aria-label={t('strategy.activeOverridesToggleAria')}
+                  checked={settings.domainOverridesEnabled}
+                  onChange={(event) =>
+                    void updateSettings({ domainOverridesEnabled: event.target.checked })
                   }
                 />
               </label>

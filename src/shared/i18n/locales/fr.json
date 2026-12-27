@@ -36,6 +36,8 @@
   "strategy.respectSubdomains": "Respecter les sous-domaines",
   "strategy.respectSubdomainsOn": "Les sous-domaines sont regroupés séparément",
   "strategy.respectSubdomainsOff": "Les sous-domaines sont fusionnés dans le domaine de base",
+  "strategy.activeOverridesNotice": "{count} exceptions de domaine sont actives",
+  "strategy.activeOverridesToggleAria": "Exceptions de domaine activées",
   "strategy.colorMode": "Mode de couleur des groupes",
   "colorMode.deterministic": "Déterministe",
   "colorMode.roundRobin": "Rotation",

@@ -36,6 +36,8 @@
   "strategy.respectSubdomains": "Respect subdomains",
   "strategy.respectSubdomainsOn": "Subdomains are grouped separately",
   "strategy.respectSubdomainsOff": "Subdomains are merged into the base domain",
+  "strategy.activeOverridesNotice": "{count} domain override rules are active",
+  "strategy.activeOverridesToggleAria": "Domain overrides enabled",
   "strategy.colorMode": "Group color mode",
   "colorMode.deterministic": "Deterministic",
   "colorMode.roundRobin": "Round-robin",
