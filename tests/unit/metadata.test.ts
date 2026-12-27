@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { extractPathTokens, extractTabSignals } from '../../src/background/metadata';
+import {
+  extractPathTokens,
+  extractTabSignals,
+  sanitizeTabTitle,
+} from '../../src/background/metadata';
+import { buildTabSignals, classifyTabCategory } from '../../src/shared/categories';
 
 describe('CP4.1 script-free tab signal extractor', () => {
   it('extracts normalized domain, path tokens, and sanitized title from a tab', () => {
@@ -47,5 +52,36 @@ describe('CP4.1 script-free tab signal extractor', () => {
     expect(executeScript).not.toHaveBeenCalled();
 
     vi.unstubAllGlobals();
+  });
+});
+
+describe('Tab title bounding and heuristic keyword parity', () => {
+  it('caps sanitized titles at 200 characters for 50,000-character page titles', () => {
+    const huge = 'a'.repeat(50_000);
+    expect(sanitizeTabTitle(huge)).toHaveLength(200);
+    expect(sanitizeTabTitle(huge)).toBe('a'.repeat(200));
+
+    const noisy = `${'  Breaking   news  '}${'x '.repeat(25_000)}`;
+    const signals = extractTabSignals({ url: 'https://example.org/story', title: noisy });
+    expect(signals).not.toBeNull();
+    expect(signals!.title.length).toBeLessThanOrEqual(200);
+    expect(signals!.title.startsWith('Breaking news x')).toBe(true);
+    expect(classifyTabCategory(signals!)).toBe('news');
+  });
+
+  it('preserves keyword matching parity for single-word and multi-word heuristics', () => {
+    const classify = (url: string, title: string) =>
+      classifyTabCategory(buildTabSignals(url, title)!);
+
+    expect(classify('https://github.com/org/repo', 'Repository')).toBe('development');
+    expect(classify('https://example.org/latest-news/story', 'Story')).toBe('news');
+    expect(classify('https://example.org/deals/cart', 'Shopping deals')).toBe('shopping');
+    expect(classify('https://example.org/page', 'Machine learning model')).toBe('ai-tools');
+    expect(classify('https://example.org/docs', 'Artificial intelligence news')).toBe('ai-tools');
+    expect(classify('https://example.org/page', 'Project roadmap')).toBe('productivity');
+    expect(
+      classify('https://example.org/newsletter', 'A newsletter about redevelopment'),
+    ).toBeNull();
+    expect(classify('https://www.paypal.com/activity', 'Payment history')).toBe('finance');
   });
 });

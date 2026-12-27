@@ -2,6 +2,17 @@ import type { AiCacheEntry } from '../../shared/types';
 
 export const AI_CACHE_KEY = 'tt_ai_cache';
 
+let mutationQueue: Promise<unknown> = Promise.resolve();
+
+function serializeMutation<T>(task: () => Promise<T>): Promise<T> {
+  const run = mutationQueue.then(task, task);
+  mutationQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
 export function normalizeCacheDomain(domain: string): string {
   return domain.trim().toLowerCase().replace(/\.$/, '');
 }
@@ -42,23 +53,25 @@ export async function getAiCacheEntry(domain: string): Promise<AiCacheEntry | un
   return cache[key];
 }
 
-export async function setAiCacheEntry(
+export function setAiCacheEntry(
   domain: string,
   categoryId: string | null,
   source: AiCacheEntry['source'] = 'ai',
 ): Promise<AiCacheEntry> {
   const key = normalizeCacheDomain(domain);
-  if (!key) throw new Error('Domain must not be empty.');
-  const cache = await readAiCache();
-  const entry: AiCacheEntry = {
-    domain: key,
-    categoryId,
-    source,
-    updatedAt: Date.now(),
-  };
-  cache[key] = entry;
-  await writeAiCache(cache);
-  return entry;
+  if (!key) return Promise.reject(new Error('Domain must not be empty.'));
+  return serializeMutation(async () => {
+    const cache = await readAiCache();
+    const entry: AiCacheEntry = {
+      domain: key,
+      categoryId,
+      source,
+      updatedAt: Date.now(),
+    };
+    cache[key] = entry;
+    await writeAiCache(cache);
+    return entry;
+  });
 }
 
 export async function overrideAiCacheEntry(
@@ -68,13 +81,15 @@ export async function overrideAiCacheEntry(
   return setAiCacheEntry(domain, categoryId, 'user-override');
 }
 
-export async function deleteAiCacheEntry(domain: string): Promise<void> {
+export function deleteAiCacheEntry(domain: string): Promise<void> {
   const key = normalizeCacheDomain(domain);
-  if (!key) return;
-  const cache = await readAiCache();
-  if (!(key in cache)) return;
-  delete cache[key];
-  await writeAiCache(cache);
+  if (!key) return Promise.resolve();
+  return serializeMutation(async () => {
+    const cache = await readAiCache();
+    if (!(key in cache)) return;
+    delete cache[key];
+    await writeAiCache(cache);
+  });
 }
 
 export async function listAiCacheEntries(): Promise<AiCacheEntry[]> {
@@ -82,6 +97,24 @@ export async function listAiCacheEntries(): Promise<AiCacheEntry[]> {
   return Object.values(cache);
 }
 
-export async function clearAiCache(): Promise<void> {
-  await writeAiCache({});
+export function clearAiCache(): Promise<void> {
+  return serializeMutation(async () => {
+    await writeAiCache({});
+  });
+}
+
+export function clearCategoryFromAiCache(categoryIds: string[]): Promise<void> {
+  if (categoryIds.length === 0) return Promise.resolve();
+  const removed = new Set(categoryIds);
+  return serializeMutation(async () => {
+    const cache = await readAiCache();
+    let changed = false;
+    for (const [domain, entry] of Object.entries(cache)) {
+      if (entry.categoryId !== null && removed.has(entry.categoryId)) {
+        cache[domain] = { ...entry, categoryId: null };
+        changed = true;
+      }
+    }
+    if (changed) await writeAiCache(cache);
+  });
 }

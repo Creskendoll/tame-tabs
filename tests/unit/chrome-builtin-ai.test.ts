@@ -37,6 +37,7 @@ function stubAiGlobals(value: { LanguageModel?: unknown; ai?: { languageModel?: 
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -249,7 +250,7 @@ describe('ChromeBuiltinAiProvider.classify', () => {
     ).resolves.toBeNull();
   });
 
-  it('returns null and destroys the session when the provider throws', async () => {
+  it('propagates transient prompt errors and still destroys the session', async () => {
     const destroy = vi.fn<() => void>();
     stubAiGlobals({
       LanguageModel: languageModelGlobal({
@@ -267,9 +268,11 @@ describe('ChromeBuiltinAiProvider.classify', () => {
         title: 'Random',
         categories: CATEGORIES,
       }),
-    ).resolves.toBeNull();
+    ).rejects.toThrow('model crashed');
     expect(destroy).toHaveBeenCalledTimes(1);
+  });
 
+  it('propagates transient session creation errors', async () => {
     stubAiGlobals({
       LanguageModel: languageModelGlobal({
         create: vi.fn<CreateMock>(async () => {
@@ -283,6 +286,99 @@ describe('ChromeBuiltinAiProvider.classify', () => {
         title: 'Random',
         categories: CATEGORIES,
       }),
-    ).resolves.toBeNull();
+    ).rejects.toThrow('create failed');
+  });
+
+  it('times out a hung session.prompt and destroys the session', async () => {
+    const destroy = vi.fn<() => void>();
+    stubAiGlobals({
+      LanguageModel: languageModelGlobal({
+        create: vi.fn<CreateMock>(async () => ({
+          prompt: vi.fn<PromptMock>(() => new Promise<string>(() => undefined)),
+          destroy,
+        })),
+      }),
+    });
+    await expect(
+      new ChromeBuiltinAiProvider().classify(
+        { domain: 'example.com', title: 'Random', categories: CATEGORIES },
+        { timeoutMs: 10 },
+      ),
+    ).rejects.toMatchObject({ name: 'TimeoutError' });
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('times out a hung create call and destroys the late-resolving session', async () => {
+    vi.useFakeTimers();
+    try {
+      const destroy = vi.fn<() => void>();
+      let resolveCreate: ((session: FakeSession) => void) | undefined;
+      stubAiGlobals({
+        LanguageModel: languageModelGlobal({
+          create: vi.fn<CreateMock>(
+            () =>
+              new Promise<FakeSession>((resolve) => {
+                resolveCreate = resolve;
+              }),
+          ),
+        }),
+      });
+      const provider = new ChromeBuiltinAiProvider();
+      const outcome = provider
+        .classify(
+          { domain: 'example.com', title: 'Random', categories: CATEGORIES },
+          { timeoutMs: 25 },
+        )
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+
+      await vi.advanceTimersByTimeAsync(25);
+      await expect(outcome).resolves.toMatchObject({ name: 'TimeoutError' });
+
+      resolveCreate?.({
+        prompt: vi.fn<PromptMock>(async () => 'news'),
+        destroy,
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(destroy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('enforces a default 10 second timeout when no timeout is provided', async () => {
+    vi.useFakeTimers();
+    try {
+      stubAiGlobals({
+        LanguageModel: languageModelGlobal({
+          create: vi.fn<CreateMock>(async () => ({
+            prompt: vi.fn<PromptMock>(() => new Promise<string>(() => undefined)),
+            destroy: vi.fn<() => void>(),
+          })),
+        }),
+      });
+      const outcome = new ChromeBuiltinAiProvider()
+        .classify({ domain: 'example.com', title: 'Random', categories: CATEGORIES })
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+      let settled = false;
+      void outcome.then(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(9_999);
+      await Promise.resolve();
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(outcome).resolves.toMatchObject({ name: 'TimeoutError' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
