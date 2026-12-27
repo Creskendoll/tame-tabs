@@ -122,6 +122,8 @@ export interface ManagedGroupRecord {
   defaultTitle?: string;
   /** True when the user manually renamed the group in Currently Grouped Tabs. */
   customTitle?: boolean;
+  /** True when the user manually recolored the group in Currently Grouped Tabs. */
+  customColor?: boolean;
 }
 
 export interface AiCacheEntry {
@@ -152,6 +154,7 @@ export interface StrategyTab {
   url?: string;
   title?: string;
   pinned?: boolean;
+  status?: string;
   signals?: TabSignals;
 }
 

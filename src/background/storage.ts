@@ -1,65 +1,20 @@
-import { SUPPORTED_LOCALES } from '../shared/i18n';
-import {
-  BUILTIN_CATEGORIES,
-  DEFAULT_SETTINGS,
-  type ExtensionSettings,
-  type LocalePreference,
-  type SupportedLocale,
-  type ThemePreference,
-} from '../shared/types';
+import { normalizeSettings, validateSettingsPatch } from '../shared/settings';
+import type { ExtensionSettings } from '../shared/types';
+
+export { normalizeSettings };
 
 export const SETTINGS_KEY = 'tt_settings';
 export const MANAGED_GROUPS_KEY = 'tt_managed_groups';
 
-export function normalizeSettings(raw: unknown): ExtensionSettings {
-  const input = raw !== null && typeof raw === 'object' ? (raw as Partial<ExtensionSettings>) : {};
-  const rawTheme = (input as { theme?: unknown }).theme;
-  const theme: ThemePreference =
-    rawTheme === 'system' || rawTheme === 'light' || rawTheme === 'dark'
-      ? rawTheme
-      : rawTheme === 'playful'
-        ? 'light'
-        : DEFAULT_SETTINGS.theme;
-  const rawLocale = (input as { locale?: unknown }).locale;
-  const locale: LocalePreference =
-    rawLocale === 'en-GB' || rawLocale === 'en'
-      ? 'en-US'
-      : rawLocale === 'auto' ||
-          (typeof rawLocale === 'string' &&
-            SUPPORTED_LOCALES.includes(rawLocale as SupportedLocale))
-        ? (rawLocale as LocalePreference)
-        : DEFAULT_SETTINGS.locale;
-  const minTabs = input.minTabsPerGroup;
-  const minTabsPerGroup =
-    typeof minTabs === 'number' && Number.isInteger(minTabs) && minTabs >= 2
-      ? minTabs
-      : DEFAULT_SETTINGS.minTabsPerGroup;
-  const naming =
-    input.naming !== null && typeof input.naming === 'object'
-      ? { ...DEFAULT_SETTINGS.naming, ...input.naming }
-      : { ...DEFAULT_SETTINGS.naming };
-  const ai =
-    input.ai !== null && typeof input.ai === 'object'
-      ? { ...DEFAULT_SETTINGS.ai, ...input.ai }
-      : { ...DEFAULT_SETTINGS.ai };
+let mutationQueue: Promise<unknown> = Promise.resolve();
 
-  return {
-    ...DEFAULT_SETTINGS,
-    ...input,
-    schemaVersion: 1,
-    autoPreventDuplicates: input.autoPreventDuplicates === true,
-    theme,
-    locale,
-    minTabsPerGroup,
-    naming,
-    ai,
-    domainRules: Array.isArray(input.domainRules)
-      ? input.domainRules
-      : [...DEFAULT_SETTINGS.domainRules],
-    categories: Array.isArray(input.categories)
-      ? input.categories
-      : BUILTIN_CATEGORIES.map((category) => ({ ...category })),
-  };
+function serializeMutation<T>(task: () => Promise<T>): Promise<T> {
+  const run = mutationQueue.then(task, task);
+  mutationQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 export async function getSettings(): Promise<ExtensionSettings> {
@@ -70,19 +25,16 @@ export async function getSettings(): Promise<ExtensionSettings> {
 export async function updateSettings(
   patch: Partial<ExtensionSettings>,
 ): Promise<ExtensionSettings> {
-  if (
-    patch.minTabsPerGroup !== undefined &&
-    (!Number.isInteger(patch.minTabsPerGroup) || patch.minTabsPerGroup < 2)
-  ) {
-    throw new RangeError('minTabsPerGroup must be an integer >= 2.');
-  }
-  const current = await getSettings();
-  const next = normalizeSettings({
-    ...current,
-    ...patch,
-    naming: { ...current.naming, ...(patch.naming ?? {}) },
-    ai: { ...current.ai, ...(patch.ai ?? {}) },
+  const validated = validateSettingsPatch(patch);
+  return serializeMutation(async () => {
+    const current = await getSettings();
+    const next = normalizeSettings({
+      ...current,
+      ...validated,
+      naming: { ...current.naming, ...(validated.naming ?? {}) },
+      ai: { ...current.ai, ...(validated.ai ?? {}) },
+    });
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+    return next;
   });
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
-  return next;
 }
