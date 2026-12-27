@@ -1,8 +1,10 @@
 import {
+  applySubdomainDisambiguation,
   applyTldDisambiguation,
   capitalize,
   formatDomainLabel,
   formatGroupName,
+  getSubdomainCollidingDomains,
   getTldCollidingDomains,
 } from '../naming';
 import {
@@ -45,8 +47,16 @@ interface PendingGroup {
 
 export interface SubdirectoryPathInput {
   domainKey: string;
-  /** Lowercased non-empty path segments; [] for root groups. */
+  /** Lowercased raw non-empty path segments; [] for root groups. */
   pathSegments: string[];
+}
+
+function decodePathSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 export function resolveSubdirectoryPathSegments(
@@ -68,7 +78,7 @@ export function resolveSubdirectoryPathSegments(
   for (const indices of buckets.values()) {
     if (indices.length === 1) {
       const pathSegments = items[indices[0]!]!.pathSegments;
-      result[indices[0]!] = capitalize(pathSegments[pathSegments.length - 1]!);
+      result[indices[0]!] = capitalize(decodePathSegment(pathSegments[pathSegments.length - 1]!));
       continue;
     }
 
@@ -89,7 +99,9 @@ export function resolveSubdirectoryPathSegments(
           .filter((segment): segment is string => Boolean(segment)),
         lastSegment,
       ];
-      result[itemIndex] = segments.map((segment) => capitalize(segment)).join(separator);
+      result[itemIndex] = segments
+        .map((segment) => capitalize(decodePathSegment(segment)))
+        .join(separator);
     });
   }
 
@@ -194,13 +206,29 @@ export function planSubdirectoryGroups(
   const collidingDomains = getTldCollidingDomains(
     pending.map((item) => ({ domain: item.domainLabel, tld: item.tld })),
   );
+  const subdomainCollidingDomains = options.respectSubdomains
+    ? getSubdomainCollidingDomains(
+        pending.map((item) => ({ domain: item.domainLabel, subdomain: item.subdomain })),
+      )
+    : new Set<string>();
   const resolvedPathSegments = resolveSubdirectoryPathSegments(
     pending.map((item) => ({ domainKey: item.domainKey, pathSegments: item.pathSegments })),
     separator,
   );
 
   const groups: PlannedGroup[] = pending.map((item, index) => {
-    const domain = applyTldDisambiguation(item.domainLabel, item.tld, template, collidingDomains);
+    const tldDomain = applyTldDisambiguation(
+      item.domainLabel,
+      item.tld,
+      template,
+      collidingDomains,
+    );
+    const domain = applySubdomainDisambiguation(
+      tldDomain,
+      item.subdomain,
+      template,
+      subdomainCollidingDomains,
+    );
     const pathSegment = resolvedPathSegments[index] ?? '';
     const title = formatGroupName(
       template,

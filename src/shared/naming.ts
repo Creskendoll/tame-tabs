@@ -140,3 +140,36 @@ export function applyTldDisambiguation(
   if (!collidingDomains.has(domain.toLowerCase())) return domain;
   return `${domain}.${tld}`;
 }
+
+export function getSubdomainCollidingDomains(
+  entries: Array<{ domain?: string; subdomain?: string }>,
+): Set<string> {
+  const subdomainsByDomain = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    const domain = (entry.domain ?? '').toLowerCase();
+    if (!domain) continue;
+    const subdomain = (entry.subdomain ?? '').toLowerCase();
+    const subdomains = subdomainsByDomain.get(domain) ?? new Set<string>();
+    subdomains.add(subdomain);
+    subdomainsByDomain.set(domain, subdomains);
+  }
+  return new Set(
+    [...subdomainsByDomain.entries()]
+      .filter(([, subdomains]) => subdomains.size > 1)
+      .map(([domain]) => domain),
+  );
+}
+
+export function applySubdomainDisambiguation(
+  domain: string,
+  subdomain: string,
+  template: string,
+  collidingDomains: Set<string>,
+): string {
+  if (subdomain.length === 0 || template.includes('{subdomain}')) return domain;
+  const lowerDomain = domain.toLowerCase();
+  // TLD-disambiguated labels keep the colliding base label before the first dot.
+  const baseDomain = lowerDomain.split('.')[0]!;
+  if (!collidingDomains.has(lowerDomain) && !collidingDomains.has(baseDomain)) return domain;
+  return `${subdomain}.${domain}`;
+}

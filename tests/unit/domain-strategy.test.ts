@@ -58,6 +58,60 @@ describe('Base Domain grouping strategy', () => {
     expect(plan.ungroupedTabIds).toEqual([3]);
   });
 
+  it('disambiguates colliding subdomains when respectSubdomains is true', () => {
+    const tabs = makeTabs([
+      'https://docs.google.com/a',
+      'https://docs.google.com/b',
+      'https://mail.google.com/a',
+      'https://mail.google.com/b',
+      'https://example.com/a',
+      'https://example.com/b',
+      'https://docs.example.com/a',
+      'https://docs.example.com/b',
+      'https://mail.example.com/a',
+      'https://mail.example.com/b',
+    ]);
+    const plan = planDomainGroups(tabs, {
+      minTabsPerGroup: 2,
+      respectSubdomains: true,
+    });
+
+    expect(plan.groups.find((group) => group.groupKey === 'domain:docs.google.com')?.title).toBe(
+      'docs.Google',
+    );
+    expect(plan.groups.find((group) => group.groupKey === 'domain:mail.google.com')?.title).toBe(
+      'mail.Google',
+    );
+    expect(plan.groups.find((group) => group.groupKey === 'domain:example.com')?.title).toBe(
+      'Example',
+    );
+    expect(plan.groups.find((group) => group.groupKey === 'domain:docs.example.com')?.title).toBe(
+      'docs.Example',
+    );
+    expect(plan.groups.find((group) => group.groupKey === 'domain:mail.example.com')?.title).toBe(
+      'mail.Example',
+    );
+  });
+
+  it('keeps bare domain titles when respectSubdomains is false even with differing subdomains', () => {
+    const tabs = makeTabs([
+      'https://docs.google.com/a',
+      'https://docs.google.com/b',
+      'https://mail.google.com/a',
+      'https://mail.google.com/b',
+    ]);
+    const plan = planDomainGroups(tabs, {
+      minTabsPerGroup: 2,
+      respectSubdomains: false,
+    });
+
+    expect(plan.groups).toHaveLength(1);
+    expect(plan.groups[0]).toMatchObject({
+      groupKey: 'domain:google.com',
+      title: 'Google',
+    });
+  });
+
   it('keeps example.com and example.de separate and disambiguates same-window TLD collisions', () => {
     const tabs = makeTabs([
       'https://example.com/a',
