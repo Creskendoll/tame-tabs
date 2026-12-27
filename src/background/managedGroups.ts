@@ -45,6 +45,17 @@ export function updateManagedGroup(
   });
 }
 
+export function updateManagedGroupWindow(groupId: number, windowId: number): Promise<void> {
+  return serializeMutation(async () => {
+    const records = await getManagedGroups();
+    const key = String(groupId);
+    const record = records[key];
+    if (!record || record.windowId === windowId) return;
+    records[key] = { ...record, windowId };
+    await saveManagedGroups(records);
+  });
+}
+
 export function removeManagedGroup(groupId: number): Promise<void> {
   return serializeMutation(async () => {
     const records = await getManagedGroups();
@@ -66,6 +77,12 @@ export function clearManagedGroupsForWindow(windowId: number): Promise<void> {
       }
     }
     if (changed) await saveManagedGroups(records);
+  });
+}
+
+export function clearAllManagedGroups(): Promise<void> {
+  return serializeMutation(async () => {
+    await saveManagedGroups({});
   });
 }
 

@@ -1,6 +1,7 @@
 import { isDuplicateEligibleUrl } from '../shared/duplicates';
 import { deduplicateAllWindowsNow, handleDuplicateNavigation } from './duplicates';
 import {
+  dissolveSmallManagedGroups,
   groupAllWindowsNow,
   groupWindowNow,
   handleGroupRemoved,
@@ -8,7 +9,13 @@ import {
   handleTabNavigation,
   handleTabRemoved,
   resolveWindowId,
+  withWindowLock,
 } from './executor';
+import {
+  clearAllManagedGroups,
+  clearManagedGroupsForWindow,
+  updateManagedGroupWindow,
+} from './managedGroups';
 import { getSettings, updateSettings } from './storage';
 
 function reportError(context: string, error: unknown): void {
@@ -39,6 +46,10 @@ export async function handleCommand(command: string): Promise<void> {
 }
 
 export function registerLifecycleListeners(): void {
+  chrome.runtime.onStartup?.addListener(() => {
+    void clearAllManagedGroups().catch((error) => reportError('startup handler', error));
+  });
+
   chrome.tabs.onCreated?.addListener((tab) => {
     if (tab.id === undefined) return;
     if (!isDuplicateEligibleUrl(tab.pendingUrl || tab.url)) return;
@@ -48,16 +59,29 @@ export function registerLifecycleListeners(): void {
   });
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-    if (changeInfo.url === undefined && changeInfo.status !== 'complete') return;
-    if (typeof tab.windowId !== 'number') return;
+    const navigationChanged = changeInfo.url !== undefined || changeInfo.status === 'complete';
+    const membershipChanged = changeInfo.pinned === true || changeInfo.groupId === -1;
+    if (!navigationChanged && !membershipChanged) return;
+    const windowId = tab.windowId;
+    if (typeof windowId !== 'number') return;
     void (async () => {
-      const closed = await handleDuplicateNavigation(tabId);
-      if (!closed) await handleTabNavigation(tab.windowId, tabId);
+      if (navigationChanged) {
+        const closed = await handleDuplicateNavigation(tabId);
+        if (!closed) await handleTabNavigation(windowId, tabId);
+      }
+      if (membershipChanged) {
+        await withWindowLock(windowId, async () => {
+          const settings = await getSettings();
+          if (!settings.enabled) return;
+          await dissolveSmallManagedGroups(windowId, settings.minTabsPerGroup);
+        });
+      }
     })().catch((error) => reportError('tab update handler', error));
   });
 
   chrome.tabs.onRemoved.addListener((_tabId, removeInfo) => {
-    void handleTabRemoved(removeInfo.windowId, removeInfo.isWindowClosing).catch((error) =>
+    if (removeInfo.isWindowClosing) return;
+    void handleTabRemoved(removeInfo.windowId).catch((error) =>
       reportError('tab removal handler', error),
     );
   });
@@ -68,8 +92,28 @@ export function registerLifecycleListeners(): void {
     );
   });
 
+  chrome.tabs.onAttached?.addListener((tabId, attachInfo) => {
+    void handleTabNavigation(attachInfo.newWindowId, tabId).catch((error) =>
+      reportError('tab attach handler', error),
+    );
+  });
+
   chrome.tabGroups.onRemoved.addListener((group) => {
     void handleGroupRemoved(group).catch((error) => reportError('group removal handler', error));
+  });
+
+  const syncManagedGroupWindow = (group: chrome.tabGroups.TabGroup) => {
+    void updateManagedGroupWindow(group.id, group.windowId).catch((error) =>
+      reportError('group window sync handler', error),
+    );
+  };
+  chrome.tabGroups.onMoved?.addListener(syncManagedGroupWindow);
+  chrome.tabGroups.onUpdated?.addListener(syncManagedGroupWindow);
+
+  chrome.windows.onRemoved?.addListener((windowId) => {
+    void clearManagedGroupsForWindow(windowId).catch((error) =>
+      reportError('window removal handler', error),
+    );
   });
 
   chrome.commands.onCommand.addListener((command) => {

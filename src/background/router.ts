@@ -1,5 +1,6 @@
 import type { BackgroundRequest, BackgroundResponse, ShortcutInfo } from '../shared/messages';
 import type { AiAvailabilityStatus } from '../shared/messages';
+import { validateSettingsPatch } from '../shared/settings';
 import {
   CHROME_GROUP_COLORS,
   type ExtensionSettings,
@@ -7,6 +8,7 @@ import {
 } from '../shared/types';
 import {
   clearAiCache,
+  clearCategoryFromAiCache,
   deleteAiCacheEntry,
   listAiCacheEntries,
   overrideAiCacheEntry,
@@ -25,6 +27,7 @@ import {
   resetAiProvider as resetExecutorAiProvider,
   resolveWindowId,
   setAiProvider as setExecutorAiProvider,
+  shouldRefreshTitlesAfterRemoval,
   withWindowLock,
 } from './executor';
 import { getManagedGroups, removeManagedGroup, updateManagedGroup } from './managedGroups';
@@ -116,21 +119,27 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
         return { ok: true, data: await getSettings() };
       case 'UPDATE_SETTINGS': {
         const patch = request.patch ?? {};
-        if (
-          patch.minTabsPerGroup !== undefined &&
-          (!Number.isInteger(patch.minTabsPerGroup) || patch.minTabsPerGroup < 2)
-        ) {
-          return {
-            ok: false,
-            error: {
-              code: 'INVALID_SETTINGS',
-              message: 'minTabsPerGroup must be an integer >= 2.',
-            },
-          };
+        try {
+          validateSettingsPatch(patch);
+        } catch (error) {
+          if (error instanceof RangeError) {
+            return {
+              ok: false,
+              error: { code: 'INVALID_SETTINGS', message: error.message },
+            };
+          }
+          throw error;
         }
         const previous = await getSettings();
         try {
           const settings = await updateSettings(patch);
+          const nextCategoryIds = new Set(settings.categories.map((category) => category.id));
+          const removedCategoryIds = previous.categories
+            .filter((category) => !nextCategoryIds.has(category.id))
+            .map((category) => category.id);
+          if (removedCategoryIds.length > 0) {
+            await clearCategoryFromAiCache(removedCategoryIds);
+          }
           const structuralChanged =
             settings.strategy !== previous.strategy ||
             settings.minTabsPerGroup !== previous.minTabsPerGroup ||
@@ -159,10 +168,11 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           if (!groupedAllWindows && colorChanged && settings.enabled) {
             await refreshManagedGroupColors(settings);
           }
+          const namingOrLocaleChanged =
+            JSON.stringify(settings.naming) !== JSON.stringify(previous.naming) ||
+            settings.locale !== previous.locale;
           const titleChanged =
-            patch.naming !== undefined ||
-            patch.locale !== undefined ||
-            categoryPropertyChanged(previous, settings, 'customLabel');
+            namingOrLocaleChanged || categoryPropertyChanged(previous, settings, 'customLabel');
           if (!groupedAllWindows && titleChanged && settings.enabled) {
             await refreshManagedGroupTitles(settings);
           }
@@ -210,15 +220,19 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
       case 'RENAME_MANAGED_GROUP': {
         const record = await getManagedRecord(request.groupId);
         if (!record) return groupNotManaged(request.groupId);
-        let defaultTitle = record.defaultTitle;
-        if (defaultTitle === undefined) {
-          const liveGroups = await chrome.tabGroups.query({ windowId: record.windowId });
-          defaultTitle = liveGroups.find((group) => group.id === request.groupId)?.title ?? '';
-        }
-        const updated = await chrome.tabGroups.update(request.groupId, { title: request.title });
-        const customTitle = request.title !== defaultTitle;
-        await updateManagedGroup(request.groupId, { defaultTitle, customTitle });
-        return { ok: true, data: updated };
+        return withWindowLock(record.windowId, async () => {
+          const current = await getManagedRecord(request.groupId);
+          if (!current) return groupNotManaged(request.groupId);
+          let defaultTitle = current.defaultTitle;
+          if (defaultTitle === undefined) {
+            const liveGroups = await chrome.tabGroups.query({ windowId: current.windowId });
+            defaultTitle = liveGroups.find((group) => group.id === request.groupId)?.title ?? '';
+          }
+          const updated = await chrome.tabGroups.update(request.groupId, { title: request.title });
+          const customTitle = request.title !== defaultTitle;
+          await updateManagedGroup(request.groupId, { defaultTitle, customTitle });
+          return { ok: true, data: updated };
+        });
       }
       case 'RECOLOR_MANAGED_GROUP': {
         if (!(CHROME_GROUP_COLORS as readonly string[]).includes(request.color)) {
@@ -229,8 +243,13 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
         }
         const record = await getManagedRecord(request.groupId);
         if (!record) return groupNotManaged(request.groupId);
-        const updated = await chrome.tabGroups.update(request.groupId, { color: request.color });
-        return { ok: true, data: updated };
+        return withWindowLock(record.windowId, async () => {
+          const current = await getManagedRecord(request.groupId);
+          if (!current) return groupNotManaged(request.groupId);
+          const updated = await chrome.tabGroups.update(request.groupId, { color: request.color });
+          await updateManagedGroup(request.groupId, { customColor: true });
+          return { ok: true, data: updated };
+        });
       }
       case 'UNGROUP_TAB': {
         let tab: chrome.tabs.Tab;
@@ -266,11 +285,9 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
             .filter((id): id is number => typeof id === 'number');
           if (ids.length > 0) await chrome.tabs.ungroup(toTabIds(ids));
           await removeManagedGroup(request.groupId);
-          if (current.strategy === 'subdirectory') {
-            const settings = await getSettings();
-            if (settings.enabled) {
-              await refreshWindowManagedTitlesLocked(current.windowId, settings);
-            }
+          const settings = await getSettings();
+          if (settings.enabled && shouldRefreshTitlesAfterRemoval(settings, current.strategy)) {
+            await refreshWindowManagedTitlesLocked(current.windowId, settings);
           }
           return { ok: true, data: null };
         });
@@ -306,26 +323,31 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           };
           return { ok: true, data: status };
         }
-        const status = await provider.getAvailability();
-        if (status.state === 'unavailable') {
-          await updateSettings({ ai: { enabled: false } });
-          return {
-            ok: false,
-            error: {
-              code: 'AI_UNAVAILABLE',
-              message: status.reason ?? 'Chrome Built-in AI is unavailable.',
-            },
-          };
-        }
-        if (status.state === 'available') {
-          const settings = await updateSettings({ ai: { enabled: true } });
-          await groupOpenCategoryWindows(settings);
-          return { ok: true, data: { state: 'available' } };
-        }
-
         const download: ActiveAiDownload = { controller: new AbortController(), progress: 0 };
         activeAiDownload = download;
         try {
+          const status = await provider.getAvailability();
+          if (download.controller.signal.aborted) {
+            throw new Error('AI model download cancelled.');
+          }
+          if (status.state === 'unavailable') {
+            if (activeAiDownload === download) activeAiDownload = null;
+            await updateSettings({ ai: { enabled: false } });
+            return {
+              ok: false,
+              error: {
+                code: 'AI_UNAVAILABLE',
+                message: status.reason ?? 'Chrome Built-in AI is unavailable.',
+              },
+            };
+          }
+          if (status.state === 'available') {
+            if (activeAiDownload === download) activeAiDownload = null;
+            const settings = await updateSettings({ ai: { enabled: true } });
+            await groupOpenCategoryWindows(settings);
+            return { ok: true, data: { state: 'available' } };
+          }
+
           await provider.ensureModelReady((progress) => {
             if (activeAiDownload === download) download.progress = clampProgress(progress);
           }, download.controller.signal);
@@ -421,7 +443,14 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
 }
 
 export function registerRouter(): void {
-  chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+  chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+    if (
+      sender?.id !== undefined &&
+      chrome.runtime?.id !== undefined &&
+      sender.id !== chrome.runtime.id
+    ) {
+      return false;
+    }
     if (
       message === null ||
       typeof message !== 'object' ||

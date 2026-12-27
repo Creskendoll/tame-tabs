@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { handleMessage } from '../../src/background/router';
+import { handleMessage, registerRouter } from '../../src/background/router';
 import { MANAGED_GROUPS_KEY, SETTINGS_KEY } from '../../src/background/storage';
 import type { WindowGroupSnapshot } from '../../src/shared/messages';
 import {
@@ -45,6 +45,9 @@ function createHarness(
   let nextGroupId = 100;
   const tabs: FakeTab[] = [];
   const groups: FakeGroup[] = [];
+  const messageListeners: Array<
+    (message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => unknown
+  > = [];
 
   function addTab(input: {
     id?: number;
@@ -174,6 +177,18 @@ function createHarness(
     windows: {
       update: updateWindow,
     },
+    runtime: {
+      id: 'tame-tabs-extension',
+      onMessage: {
+        addListener: (
+          fn: (
+            message: unknown,
+            sender: unknown,
+            sendResponse: (response: unknown) => void,
+          ) => unknown,
+        ) => messageListeners.push(fn),
+      },
+    },
   };
 
   function managedRecords(): Record<string, ManagedGroupRecord> {
@@ -186,14 +201,32 @@ function createHarness(
     return tab;
   }
 
+  function sendMessage(
+    message: unknown,
+    sender: { id?: string } = {},
+  ): Promise<{ responded: boolean; response?: unknown }> {
+    return new Promise((resolve) => {
+      for (const listener of messageListeners) {
+        let responded = false;
+        const result = listener(message, sender, (response: unknown) => {
+          responded = true;
+          resolve({ responded, response });
+        });
+        if (result === false) resolve({ responded });
+      }
+    });
+  }
+
   return {
     chrome: chromeApi,
+    store,
     addTab,
     addGroup,
     getTab: findTab,
     getGroup: (groupId: number) => groups.find((group) => group.id === groupId),
     getTabs: () => tabs,
     managedRecords,
+    sendMessage,
     updateTab,
     ungroupTabs,
     updateGroup,
@@ -248,6 +281,7 @@ describe('CP3.2 managed group router actions', () => {
     expect(recolor.ok).toBe(true);
     expect(h.updateGroup).toHaveBeenCalledWith(200, { color: 'orange' });
     expect(h.getGroup(200)?.color).toBe('orange');
+    expect(h.managedRecords()['200']).toMatchObject({ customColor: true });
   });
 
   it('rejects rename, recolor, dissolve, and ungroup on user-created groups', async () => {
@@ -540,5 +574,188 @@ describe('CP3.2 managed group router actions', () => {
     expect(userFocus.ok).toBe(true);
     expect(h.updateTab).toHaveBeenCalledWith(userTab.id, { active: true });
     expect(h.updateWindow).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects invalid settings patches and leaves persisted settings unchanged', async () => {
+    const h = setup({ enabled: true, autoGrouping: false, strategy: 'domain' });
+
+    const invalidStrategy = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { strategy: 'invalid' as ExtensionSettings['strategy'] },
+    });
+    expect(invalidStrategy).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_SETTINGS' },
+    });
+
+    const malformedRules = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: {
+        domainRules: [
+          { domain: 'example.com', categoryId: 'development' },
+        ] as unknown as ExtensionSettings['domainRules'],
+      },
+    });
+    expect(malformedRules).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_SETTINGS' },
+    });
+
+    const persisted = h.store[SETTINGS_KEY] as ExtensionSettings;
+    expect(persisted.strategy).toBe('domain');
+    expect(persisted.domainRules).toEqual([]);
+  });
+
+  it('skips title refreshes when naming and locale patches are unchanged', async () => {
+    const h = setup(
+      {
+        minTabsPerGroup: 2,
+        enabled: true,
+        naming: DEFAULT_SETTINGS.naming,
+        locale: DEFAULT_SETTINGS.locale,
+      },
+      { '200': { ...managedRecord(200), defaultTitle: 'Old' } },
+    );
+    h.addGroup({ id: 200, title: 'Old' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+    h.updateGroup.mockClear();
+
+    const sameNaming = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { naming: DEFAULT_SETTINGS.naming },
+    });
+    expect(sameNaming.ok).toBe(true);
+    expect(h.updateGroup).not.toHaveBeenCalled();
+
+    const sameLocale = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { locale: DEFAULT_SETTINGS.locale },
+    });
+    expect(sameLocale.ok).toBe(true);
+    expect(h.updateGroup).not.toHaveBeenCalled();
+  });
+
+  it('clears removed category references from the AI cache', async () => {
+    const customCategory = {
+      id: 'custom-gaming',
+      builtIn: false,
+      customLabel: 'Gaming',
+      color: 'orange' as const,
+    };
+    const h = setup({
+      strategy: 'category',
+      enabled: true,
+      categories: [...DEFAULT_SETTINGS.categories, customCategory],
+    });
+    h.store.tt_ai_cache = {
+      'steam.com': {
+        domain: 'steam.com',
+        categoryId: 'custom-gaming',
+        source: 'ai',
+        updatedAt: 1,
+      },
+      'github.com': {
+        domain: 'github.com',
+        categoryId: 'development',
+        source: 'ai',
+        updatedAt: 2,
+      },
+    };
+
+    const result = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { categories: DEFAULT_SETTINGS.categories },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(h.store.tt_ai_cache).toMatchObject({
+      'steam.com': { categoryId: null },
+      'github.com': { categoryId: 'development' },
+    });
+  });
+
+  it('refreshes colliding domain titles when DISSOLVE_MANAGED_GROUP removes the other group', async () => {
+    const h = setup(
+      { strategy: 'domain', minTabsPerGroup: 2, enabled: true },
+      {
+        '200': {
+          ...managedRecord(200),
+          groupKey: 'domain:example.com',
+          defaultTitle: 'Example.com',
+        },
+        '201': {
+          ...managedRecord(201),
+          groupKey: 'domain:example.de',
+          defaultTitle: 'Example.de',
+        },
+      },
+    );
+    h.addGroup({ id: 200, title: 'Example.com' });
+    h.addGroup({ id: 201, title: 'Example.de' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+    h.addTab({ url: 'https://example.de/a', groupId: 201 });
+    h.addTab({ url: 'https://example.de/b', groupId: 201 });
+
+    const result = await handleMessage({ type: 'DISSOLVE_MANAGED_GROUP', groupId: 201 });
+
+    expect(result.ok).toBe(true);
+    expect(h.getGroup(200)?.title).toBe('Example');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Example');
+  });
+
+  it('refreshes {count} titles when DISSOLVE_MANAGED_GROUP removes a non-domain group', async () => {
+    const h = setup(
+      {
+        strategy: 'subdirectory',
+        minTabsPerGroup: 2,
+        enabled: true,
+        naming: { ...DEFAULT_SETTINGS.naming, category: '{category} ({count})' },
+      },
+      {
+        '200': {
+          ...managedRecord(200),
+          groupKey: 'cat:development',
+          strategy: 'override',
+          defaultTitle: 'Development (1)',
+        },
+        '201': {
+          ...managedRecord(201),
+          groupKey: 'cat:news',
+          strategy: 'override',
+          defaultTitle: 'News (1)',
+        },
+      },
+    );
+    h.addGroup({ id: 200, title: 'Development (1)' });
+    h.addGroup({ id: 201, title: 'News (1)' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+    h.addTab({ url: 'https://news.example/a', groupId: 201 });
+
+    const result = await handleMessage({ type: 'DISSOLVE_MANAGED_GROUP', groupId: 201 });
+
+    expect(result.ok).toBe(true);
+    expect(h.getGroup(200)?.title).toBe('Development (2)');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Development (2)');
+  });
+
+  it('ignores messages from another extension id', async () => {
+    const h = setup({ enabled: true, autoGrouping: false }, { '200': managedRecord(200) });
+    h.addGroup({ id: 200, title: 'Example' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    registerRouter();
+
+    const foreign = await h.sendMessage(
+      { type: 'UPDATE_SETTINGS', patch: { autoGrouping: true } },
+      { id: 'other-extension' },
+    );
+    expect(foreign.responded).toBe(false);
+    const settingsAfterForeign = await handleMessage({ type: 'GET_SETTINGS' });
+    expect(settingsAfterForeign).toMatchObject({ ok: true, data: { autoGrouping: false } });
+
+    const own = await h.sendMessage({ type: 'GET_SETTINGS' }, { id: 'tame-tabs-extension' });
+    expect(own).toMatchObject({ responded: true, response: { ok: true } });
   });
 });

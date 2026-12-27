@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   handleGroupRemoved,
+  handleTabDetached,
+  handleTabNavigation,
   handleTabRemoved,
+  refreshManagedGroupColors,
   refreshManagedGroupTitles,
 } from '../../src/background/executor';
 import { handleMessage } from '../../src/background/router';
@@ -17,6 +20,7 @@ interface FakeTab {
   windowId: number;
   url?: string;
   title?: string;
+  status?: string;
   pinned: boolean;
   groupId: number;
   active: boolean;
@@ -53,6 +57,8 @@ function createHarness(
   function addTab(input: {
     id?: number;
     url?: string;
+    title?: string;
+    status?: string;
     groupId?: number;
     windowId?: number;
   }): FakeTab {
@@ -60,7 +66,8 @@ function createHarness(
       id: input.id ?? nextTabId++,
       windowId: input.windowId ?? 1,
       url: input.url,
-      title: input.url ?? '',
+      title: input.title ?? input.url ?? '',
+      status: input.status,
       pinned: false,
       groupId: input.groupId ?? -1,
       active: false,
@@ -70,12 +77,14 @@ function createHarness(
     return tab;
   }
 
-  function addGroup(input: { id?: number; title?: string; windowId?: number } = {}): FakeGroup {
+  function addGroup(
+    input: { id?: number; title?: string; windowId?: number; color?: string } = {},
+  ): FakeGroup {
     const group: FakeGroup = {
       id: input.id ?? nextGroupId++,
       windowId: input.windowId ?? 1,
       title: input.title ?? '',
-      color: 'grey',
+      color: input.color ?? 'grey',
       collapsed: false,
       shared: false,
     };
@@ -99,6 +108,39 @@ function createHarness(
       .filter((tab) => query.active === undefined || tab.active === query.active)
       .map((tab) => ({ ...tab })),
   );
+
+  const groupTabs = vi.fn<
+    (options: {
+      tabIds: number | number[];
+      groupId?: number;
+      createProperties?: { windowId?: number };
+    }) => Promise<number>
+  >(async (options) => {
+    const ids = Array.isArray(options.tabIds) ? options.tabIds : [options.tabIds];
+    let groupId = options.groupId;
+    if (groupId === undefined) {
+      const first = tabs.find((tab) => tab.id === ids[0]);
+      groupId = nextGroupId++;
+      groups.push({
+        id: groupId,
+        windowId: options.createProperties?.windowId ?? first?.windowId ?? 1,
+        title: '',
+        color: 'grey',
+        collapsed: false,
+        shared: false,
+      });
+    }
+    if (!groups.some((group) => group.id === groupId)) {
+      throw new Error(`No group with id: ${groupId}`);
+    }
+    for (const id of ids) {
+      const tab = tabs.find((candidate) => candidate.id === id);
+      if (!tab) throw new Error(`No tab with id: ${id}`);
+      tab.groupId = groupId;
+    }
+    pruneEmptyGroups();
+    return groupId;
+  });
 
   const ungroupTabs = vi.fn<(tabIds: number | number[]) => Promise<void>>(async (tabIds) => {
     const ids = Array.isArray(tabIds) ? tabIds : [tabIds];
@@ -144,11 +186,15 @@ function createHarness(
     },
     tabs: {
       query: queryTabs,
+      group: groupTabs,
       ungroup: ungroupTabs,
     },
     tabGroups: {
       query: queryGroups,
       update: updateGroup,
+    },
+    windows: {
+      getLastFocused: vi.fn<() => Promise<{ id: number }>>(async () => ({ id: 1 })),
     },
   };
 
@@ -156,8 +202,10 @@ function createHarness(
     chrome: chromeApi,
     addTab,
     addGroup,
+    groupTabs,
     getGroup: (groupId: number) => groups.find((group) => group.id === groupId),
     getGroups: () => groups,
+    getTab: (tabId: number) => tabs.find((tab) => tab.id === tabId),
     getTabs: () => tabs,
     managedRecords: () => (store[MANAGED_GROUPS_KEY] as Record<string, ManagedGroupRecord>) ?? {},
     removeGroupFromChrome: (groupId: number) => {
@@ -304,5 +352,432 @@ describe('subdirectory managed group title refresh', () => {
       customTitle: true,
     });
     expect(h.updateGroup.mock.calls.filter(([groupId]) => groupId === 200)).toEqual([]);
+  });
+
+  it('re-simplifies a domain TLD collision when the other group is removed in Chrome', async () => {
+    const managed: Record<string, ManagedGroupRecord> = {
+      '200': {
+        groupId: 200,
+        windowId: 1,
+        groupKey: 'domain:example.com',
+        strategy: 'domain',
+        createdAt: 1,
+        defaultTitle: 'Example.com',
+      },
+      '201': {
+        groupId: 201,
+        windowId: 1,
+        groupKey: 'domain:example.de',
+        strategy: 'domain',
+        createdAt: 2,
+        defaultTitle: 'Example.de',
+      },
+    };
+    const h = setup({ strategy: 'domain', minTabsPerGroup: 2 }, managed);
+    h.addGroup({ id: 200, title: 'Example.com' });
+    h.addGroup({ id: 201, title: 'Example.de' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+    h.addTab({ url: 'https://example.de/a', groupId: 201 });
+    h.addTab({ url: 'https://example.de/b', groupId: 201 });
+    h.removeGroupFromChrome(201);
+
+    await handleGroupRemoved({ id: 201, windowId: 1 } as chrome.tabGroups.TabGroup);
+
+    expect(h.getGroup(200)?.title).toBe('Example');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Example');
+    expect(h.managedRecords()['201']).toBeUndefined();
+  });
+
+  it('refreshes a {count} title when a tab is closed from a surviving managed group', async () => {
+    const h = setup(
+      {
+        strategy: 'domain',
+        minTabsPerGroup: 2,
+        naming: { ...DEFAULT_SETTINGS.naming, domain: '{domain} ({count})' },
+      },
+      {
+        '200': {
+          groupId: 200,
+          windowId: 1,
+          groupKey: 'domain:example.com',
+          strategy: 'domain',
+          createdAt: 1,
+          defaultTitle: 'Example (3)',
+        },
+      },
+    );
+    h.addGroup({ id: 200, title: 'Example (3)' });
+    const a = h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+    h.addTab({ url: 'https://example.com/c', groupId: 200 });
+    const closing = h.getTabs().find((tab) => tab.id === a.id);
+    if (!closing) throw new Error('Expected closing tab');
+    h.getTabs().splice(h.getTabs().indexOf(closing), 1);
+
+    await handleTabRemoved(1);
+
+    expect(h.getGroup(200)?.title).toBe('Example (2)');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Example (2)');
+  });
+
+  it('refreshes a {count} title when a tab is detached from a surviving managed group', async () => {
+    const h = setup(
+      {
+        strategy: 'domain',
+        minTabsPerGroup: 2,
+        naming: { ...DEFAULT_SETTINGS.naming, domain: '{domain} ({count})' },
+      },
+      {
+        '200': {
+          groupId: 200,
+          windowId: 1,
+          groupKey: 'domain:example.com',
+          strategy: 'domain',
+          createdAt: 1,
+          defaultTitle: 'Example (3)',
+        },
+      },
+    );
+    h.addGroup({ id: 200, title: 'Example (3)' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    const detached = h.addTab({ url: 'https://example.com/b', groupId: 200 });
+    h.addTab({ url: 'https://example.com/c', groupId: 200 });
+    detached.windowId = 2;
+    detached.groupId = -1;
+
+    await handleTabDetached(1);
+
+    expect(h.getGroup(200)?.title).toBe('Example (2)');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Example (2)');
+  });
+});
+
+describe('managed group lifecycle hardening', () => {
+  it('preserves a customColor managed group during GROUP_NOW', async () => {
+    const h = setup(
+      {
+        strategy: 'domain',
+        minTabsPerGroup: 2,
+        colorMode: 'fixed',
+        fixedColor: 'blue',
+      },
+      {
+        '200': {
+          groupId: 200,
+          windowId: 1,
+          groupKey: 'domain:example.com',
+          strategy: 'domain',
+          createdAt: 1,
+          defaultTitle: 'Example',
+          customColor: true,
+        },
+      },
+    );
+    const group = h.addGroup({ id: 200, title: 'Example', color: 'pink' });
+    group.color = 'pink';
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+
+    const result = await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+
+    expect(result.ok).toBe(true);
+    expect(h.getGroup(200)?.color).toBe('pink');
+    expect(h.managedRecords()['200']?.customColor).toBe(true);
+    expect(h.updateGroup).not.toHaveBeenCalledWith(200, expect.objectContaining({ color: 'blue' }));
+  });
+
+  it('clears customColor and recolors managed groups when color settings change', async () => {
+    const h = setup(
+      {
+        strategy: 'domain',
+        minTabsPerGroup: 2,
+        colorMode: 'deterministic',
+        fixedColor: 'blue',
+      },
+      {
+        '200': {
+          groupId: 200,
+          windowId: 1,
+          groupKey: 'domain:example.com',
+          strategy: 'domain',
+          createdAt: 1,
+          defaultTitle: 'Example',
+          customColor: true,
+        },
+      },
+    );
+    h.addGroup({ id: 200, title: 'Example', color: 'pink' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+
+    const result = await handleMessage({
+      type: 'UPDATE_SETTINGS',
+      patch: { colorMode: 'fixed', fixedColor: 'orange' },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(h.getGroup(200)?.color).toBe('orange');
+    expect(h.managedRecords()['200']?.customColor).toBe(false);
+  });
+
+  it('continues the plan when a group mutation fails with a closed-tab error', async () => {
+    const h = setup(
+      { strategy: 'domain', minTabsPerGroup: 2 },
+      {
+        '300': {
+          groupId: 300,
+          windowId: 1,
+          groupKey: 'domain:stale.com',
+          strategy: 'domain',
+          createdAt: 1,
+          defaultTitle: 'Stale',
+        },
+      },
+    );
+    h.addGroup({ id: 300, title: 'Stale' });
+    const baseGroup = h.groupTabs.getMockImplementation()!;
+    let creationCount = 0;
+    h.groupTabs.mockImplementation(async (options) => {
+      if (options.groupId === undefined) {
+        creationCount += 1;
+        if (creationCount === 1) throw new Error('No tab with id: 1');
+      }
+      return baseGroup(options);
+    });
+    h.addTab({ url: 'https://example.com/a' });
+    h.addTab({ url: 'https://example.com/b' });
+    h.addTab({ url: 'https://other.org/a' });
+    h.addTab({ url: 'https://other.org/b' });
+
+    const result = await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+
+    expect(result).toMatchObject({ ok: true, data: { groupCount: 2, groupedTabCount: 4 } });
+    expect(creationCount).toBe(2);
+    expect(h.getGroups().find((group) => group.title === 'Other')).toBeDefined();
+    const records = Object.values(h.managedRecords());
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ groupKey: 'domain:other.org' });
+  });
+
+  it('registers a new group before chrome.tabGroups.update fails with a closed-group error', async () => {
+    const h = setup({ strategy: 'domain', minTabsPerGroup: 2 });
+    const baseUpdate = h.updateGroup.getMockImplementation()!;
+    h.updateGroup.mockImplementation(async (groupId, props) => {
+      if (props.title === 'Example') throw new Error(`No group with id: ${groupId}`);
+      return baseUpdate(groupId, props);
+    });
+    h.addTab({ url: 'https://example.com/a' });
+    h.addTab({ url: 'https://example.com/b' });
+
+    const result = await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+
+    expect(result.ok).toBe(true);
+    const records = Object.values(h.managedRecords());
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ groupKey: 'domain:example.com' });
+  });
+
+  it('prunes missing-window records during title refresh instead of rejecting', async () => {
+    const h = setup(
+      { strategy: 'domain', minTabsPerGroup: 2 },
+      {
+        '200': {
+          groupId: 200,
+          windowId: 1,
+          groupKey: 'domain:example.com',
+          strategy: 'domain',
+          createdAt: 1,
+          defaultTitle: 'Example',
+        },
+        '900': {
+          groupId: 900,
+          windowId: 9,
+          groupKey: 'domain:example.org',
+          strategy: 'domain',
+          createdAt: 2,
+          defaultTitle: 'Example',
+        },
+      },
+    );
+    h.addGroup({ id: 200, title: 'Example' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+    const baseQueryGroups = h.chrome.tabGroups.query.getMockImplementation()!;
+    h.chrome.tabGroups.query.mockImplementation(async (query) => {
+      if (query.windowId === 9) throw new Error('No window with id: 9');
+      return baseQueryGroups(query);
+    });
+    const settings: ExtensionSettings = {
+      ...DEFAULT_SETTINGS,
+      strategy: 'domain',
+      naming: { ...DEFAULT_SETTINGS.naming, domain: '{domain} ({count})' },
+    };
+
+    await refreshManagedGroupTitles(settings);
+
+    expect(h.getGroup(200)?.title).toBe('Example (2)');
+    expect(h.managedRecords()['900']).toBeUndefined();
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Example (2)');
+  });
+
+  it('prunes missing-window records during color refresh instead of rejecting', async () => {
+    const h = setup(
+      { strategy: 'domain', minTabsPerGroup: 2 },
+      {
+        '200': {
+          groupId: 200,
+          windowId: 1,
+          groupKey: 'domain:example.com',
+          strategy: 'domain',
+          createdAt: 1,
+          defaultTitle: 'Example',
+        },
+        '900': {
+          groupId: 900,
+          windowId: 9,
+          groupKey: 'domain:example.org',
+          strategy: 'domain',
+          createdAt: 2,
+          defaultTitle: 'Example',
+        },
+      },
+    );
+    h.addGroup({ id: 200, title: 'Example', color: 'grey' });
+    h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    h.addTab({ url: 'https://example.com/b', groupId: 200 });
+    const baseQueryGroups = h.chrome.tabGroups.query.getMockImplementation()!;
+    h.chrome.tabGroups.query.mockImplementation(async (query) => {
+      if (query.windowId === 9) throw new Error('No window with id: 9');
+      return baseQueryGroups(query);
+    });
+    const settings: ExtensionSettings = {
+      ...DEFAULT_SETTINGS,
+      strategy: 'domain',
+      colorMode: 'fixed',
+      fixedColor: 'orange',
+    };
+
+    await refreshManagedGroupColors(settings);
+
+    expect(h.getGroup(200)?.color).toBe('orange');
+    expect(h.managedRecords()['900']).toBeUndefined();
+  });
+
+  it('splits nested subdirectory paths out of another managed group and dissolves the source', async () => {
+    const h = setup(
+      { strategy: 'subdirectory', autoGrouping: true, minTabsPerGroup: 2 },
+      {
+        '200': subdirectoryRecord(200, 'example.de/foo', 'Example • Foo', {
+          groupKey: 'subdir:example.de/foo',
+        }),
+      },
+    );
+    h.addGroup({ id: 200, title: 'Example • Foo' });
+    const barTab = h.addTab({ url: 'https://example.de/foo/bar/1', groupId: 200 });
+    const fooTab = h.addTab({ url: 'https://example.de/foo/a', groupId: 200 });
+    const newTab = h.addTab({ url: 'https://example.de/foo/bar/2' });
+
+    await handleTabNavigation(1, newTab.id);
+
+    const groups = h.getGroups();
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.title).toBe('Example • Bar');
+    expect(
+      h
+        .getTabs()
+        .filter((tab) => tab.groupId === groups[0]!.id)
+        .map((tab) => tab.id)
+        .sort(),
+    ).toEqual([barTab.id, newTab.id].sort());
+    expect(h.getTab(fooTab.id)?.groupId).toBe(-1);
+    expect(h.managedRecords()['200']).toBeUndefined();
+    const records = Object.values(h.managedRecords());
+    expect(records).toHaveLength(1);
+    expect(records[0]?.groupKey).toBe('subdir:example.de/foo/bar');
+  });
+
+  it('never pulls tabs out of user-created groups during subdirectory navigation', async () => {
+    const h = setup({ strategy: 'subdirectory', autoGrouping: true, minTabsPerGroup: 2 });
+    h.addGroup({ id: 500, title: 'Manual' });
+    h.addTab({ url: 'https://example.de/foo/bar/1', groupId: 500 });
+    h.addTab({ url: 'https://example.de/foo/bar/2', groupId: 500 });
+    const newTab = h.addTab({ url: 'https://example.de/foo/bar/3' });
+
+    await handleTabNavigation(1, newTab.id);
+
+    expect(h.getGroups()).toHaveLength(1);
+    expect(h.getGroups()[0]?.id).toBe(500);
+    expect(h.getTab(newTab.id)?.groupId).toBe(-1);
+    expect(h.managedRecords()).toEqual({});
+  });
+
+  it('refreshes a {count} title when a tab joins an existing managed group on navigation', async () => {
+    const h = setup(
+      {
+        strategy: 'domain',
+        autoGrouping: true,
+        minTabsPerGroup: 2,
+        naming: { ...DEFAULT_SETTINGS.naming, domain: '{domain} ({count})' },
+      },
+      {
+        '200': {
+          groupId: 200,
+          windowId: 1,
+          groupKey: 'domain:example.de',
+          strategy: 'domain',
+          createdAt: 1,
+          defaultTitle: 'Example (2)',
+        },
+      },
+    );
+    h.addGroup({ id: 200, title: 'Example (2)' });
+    h.addTab({ url: 'https://example.de/a', groupId: 200 });
+    h.addTab({ url: 'https://example.de/b', groupId: 200 });
+    const joining = h.addTab({ url: 'https://example.de/pricing' });
+
+    await handleTabNavigation(1, joining.id);
+
+    expect(h.getTab(joining.id)?.groupId).toBe(200);
+    expect(h.getGroup(200)?.title).toBe('Example (3)');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Example (3)');
+  });
+
+  it('disambiguates colliding subdomains in recomputeManagedTitles when respectSubdomains is true', async () => {
+    const managed: Record<string, ManagedGroupRecord> = {
+      '200': {
+        groupId: 200,
+        windowId: 1,
+        groupKey: 'domain:docs.google.com',
+        strategy: 'domain',
+        createdAt: 1,
+        defaultTitle: 'Google',
+      },
+      '201': {
+        groupId: 201,
+        windowId: 1,
+        groupKey: 'domain:mail.google.com',
+        strategy: 'domain',
+        createdAt: 2,
+        defaultTitle: 'Google',
+      },
+    };
+    const h = setup({ strategy: 'domain', respectSubdomains: true, minTabsPerGroup: 2 }, managed);
+    h.addGroup({ id: 200, title: 'Google' });
+    h.addGroup({ id: 201, title: 'Google' });
+    h.addTab({ url: 'https://docs.google.com/a', groupId: 200 });
+    h.addTab({ url: 'https://docs.google.com/b', groupId: 200 });
+    h.addTab({ url: 'https://mail.google.com/a', groupId: 201 });
+    h.addTab({ url: 'https://mail.google.com/b', groupId: 201 });
+
+    await refreshManagedGroupTitles({
+      ...DEFAULT_SETTINGS,
+      strategy: 'domain',
+      respectSubdomains: true,
+      naming: { ...DEFAULT_SETTINGS.naming, domain: '{domain}' },
+    });
+
+    expect(h.getGroup(200)?.title).toBe('docs.Google');
+    expect(h.getGroup(201)?.title).toBe('mail.Google');
   });
 });

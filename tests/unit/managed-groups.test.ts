@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearAllManagedGroups,
   clearManagedGroupsForWindow,
   getManagedGroups,
   isManagedGroup,
   reconcileManagedGroups,
   registerManagedGroup,
   removeManagedGroup,
+  updateManagedGroupWindow,
 } from '../../src/background/managedGroups';
 import {
   getSettings,
@@ -190,5 +192,45 @@ describe('managed tab-group registry', () => {
     expect(store[MANAGED_GROUPS_KEY]).toEqual({
       '12': expect.objectContaining({ groupId: 12 }),
     });
+  });
+
+  it('updates the windowId of a managed group when it moves across windows', async () => {
+    await registerManagedGroup({
+      groupId: 10,
+      windowId: 1,
+      groupKey: 'domain:example.com',
+      strategy: 'domain',
+      createdAt: 1,
+    });
+
+    await updateManagedGroupWindow(10, 2);
+    expect((await getManagedGroups())['10']).toMatchObject({ groupId: 10, windowId: 2 });
+
+    await updateManagedGroupWindow(10, 2);
+    await updateManagedGroupWindow(999, 3);
+    expect(await getManagedGroups()).toEqual({
+      '10': expect.objectContaining({ groupId: 10, windowId: 2 }),
+    });
+  });
+
+  it('clears all managed group records on startup', async () => {
+    await registerManagedGroup({
+      groupId: 10,
+      windowId: 1,
+      groupKey: 'domain:example.com',
+      strategy: 'domain',
+      createdAt: 1,
+    });
+    await registerManagedGroup({
+      groupId: 12,
+      windowId: 2,
+      groupKey: 'domain:asd.com',
+      strategy: 'domain',
+      createdAt: 2,
+    });
+
+    await clearAllManagedGroups();
+    expect(await getManagedGroups()).toEqual({});
+    expect(store[MANAGED_GROUPS_KEY]).toEqual({});
   });
 });
