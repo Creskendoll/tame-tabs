@@ -1,0 +1,162 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Commit SHA to release
+        required: true
+        type: string
+      draft:
+        description: Create a draft GitHub Release and skip Chrome Web Store publishing
+        required: false
+        type: boolean
+        default: false
+      skip_cws:
+        description: Skip Chrome Web Store upload and publishing
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ inputs.commit_sha }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit_sha }}
+          fetch-depth: 0
+      - name: Validate commit
+        id: commit
+        env:
+          RAW_SHA: ${{ inputs.commit_sha }}
+        run: |
+          if ! git rev-parse --verify "${RAW_SHA}^{commit}" >/dev/null 2>&1; then
+            echo "Invalid commit_sha: ${RAW_SHA}" >&2
+            exit 1
+          fi
+          echo "sha=$(git rev-parse --verify "${RAW_SHA}^{commit}")" >> "$GITHUB_OUTPUT"
+      - name: Verify versions and tag uniqueness
+        id: version
+        run: |
+          VERSION=$(node -e "const fs=require('node:fs');const semver=/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;const p=JSON.parse(fs.readFileSync('package.json','utf8'));const m=JSON.parse(fs.readFileSync('public/manifest.json','utf8'));if(!semver.test(p.version)||!semver.test(m.version))throw new Error('Non-SemVer version');if(p.version!==m.version)throw new Error('Version mismatch: '+p.version+' vs '+m.version);console.log(p.version);")
+          STATUS=0
+          git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1 || STATUS=$?
+          if [ "$STATUS" -eq 0 ]; then
+            echo "Tag v${VERSION} already exists on origin" >&2
+            exit 1
+          fi
+          if [ "$STATUS" -ne 2 ]; then
+            echo "Failed to check tag v${VERSION} on origin (git ls-remote exited ${STATUS})" >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run lint
+      - run: pnpm run format:check
+      - run: pnpm run typecheck
+      - run: pnpm run test
+      - run: pnpm run build:store
+      - name: Verify Chrome Web Store manifest
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: >-
+          node -e "const fs=require('node:fs');const m=JSON.parse(fs.readFileSync('dist/manifest.json','utf8'));if(!m.permissions?.includes('tabs'))throw new Error('Missing tabs permission');if('host_permissions' in m)throw new Error('Unexpected host_permissions');if(m.version!==process.env.VERSION)throw new Error('Manifest version mismatch');"
+      - name: Package Chrome Web Store zip
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          (cd dist && zip -r "../tame-tabs-${TAG}.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tame-tabs-${{ needs.prepare.outputs.tag }}
+          path: tame-tabs-${{ needs.prepare.outputs.tag }}.zip
+
+  release:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tame-tabs-${{ needs.prepare.outputs.tag }}
+      - name: Verify release asset
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          EXPECTED="tame-tabs-${TAG}.zip"
+          COUNT=$(find . -maxdepth 1 -type f -name '*.zip' | wc -l | tr -d ' ')
+          if [ "$COUNT" != "1" ] || [ ! -f "$EXPECTED" ]; then
+            echo "Expected exactly $EXPECTED in the workspace root" >&2
+            exit 1
+          fi
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          if [ "$DRAFT" = "true" ]; then
+            gh release create "$TAG" "tame-tabs-${TAG}.zip" --target "$SHA" --title "Tame Tabs ${TAG}" --generate-notes --draft
+          else
+            gh release create "$TAG" "tame-tabs-${TAG}.zip" --target "$SHA" --title "Tame Tabs ${TAG}" --generate-notes
+          fi
+
+  publish-cws:
+    needs: [prepare, release]
+    if: ${{ !inputs.draft && !inputs.skip_cws }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: tame-tabs-${{ needs.prepare.outputs.tag }}
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.CWS_WIF_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          access_token_lifetime: 300s
+          create_credentials_file: false
+      - name: Publish to Chrome Web Store
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
+        run: node --experimental-strip-types scripts/cws-publish.ts "tame-tabs-${TAG}.zip"
