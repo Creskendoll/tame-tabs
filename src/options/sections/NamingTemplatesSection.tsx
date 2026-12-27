@@ -104,39 +104,87 @@ export function NamingTemplateEditor({
     updateField(field, `${current.slice(0, start)}${token}${current.slice(end)}`);
   }
 
-  return (
-    <>
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium">{t('naming.tokens')}</span>
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t('naming.tokensAria')}>
-          {TOKENS.map(({ token, hintKey }) => (
-            <button
-              key={token}
-              type="button"
-              title={t(hintKey)}
-              className="btn btn-xs btn-outline font-mono"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => insertToken(token)}
-            >
-              {token}
-            </button>
-          ))}
-        </div>
-        <span className="text-xs opacity-60">{t('naming.tokensHint')}</span>
-      </div>
+  const tokenBar = (
+    <div
+      className="flex flex-wrap items-center gap-1.5"
+      role="group"
+      aria-label={t('naming.tokensAria')}
+    >
+      <span className="mr-1 text-xs opacity-60">{t('naming.tokens')}:</span>
+      {TOKENS.map(({ token, hintKey }) => (
+        <button
+          key={token}
+          type="button"
+          title={t(hintKey)}
+          className="btn btn-xs btn-ghost border border-base-300 font-mono"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => insertToken(token)}
+        >
+          {token}
+        </button>
+      ))}
+    </div>
+  );
 
-      <div className="flex flex-col gap-2">
+  return (
+    <div className="divide-y divide-base-300 rounded-box border border-base-300">
+      {(strategy ? TEMPLATE_FIELDS.filter(({ field }) => field === strategy) : TEMPLATE_FIELDS).map(
+        ({ field, labelKey, descriptionKey, sample }) => {
+          const id = `naming-template-${field}`;
+          const resolvedSample: GroupNameContext = {
+            ...sample,
+            category: sample.category ? t(`categories.${sample.category}`) : '',
+          };
+          const preview = formatGroupName(naming[field], resolvedSample, naming.separator);
+          return (
+            <div key={field} className="space-y-2.5 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <label className="text-sm font-medium" htmlFor={id}>
+                    {t(labelKey)}
+                  </label>
+                  <p className="text-xs opacity-60">{t(descriptionKey)}</p>
+                </div>
+                <div className="rounded-box bg-base-200 px-3 py-1 text-xs">
+                  <span className="opacity-60">{t('naming.preview')} </span>
+                  <span className="font-semibold">{preview || t('naming.emptyPreview')}</span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  id={id}
+                  ref={(element) => {
+                    inputs.current[field] = element;
+                  }}
+                  type="text"
+                  className="input input-bordered input-sm w-full max-w-md font-mono"
+                  value={naming[field]}
+                  onFocus={() => setActiveField(field)}
+                  onChange={(event) => updateField(field, event.target.value)}
+                />
+                {naming[field] !== DEFAULT_SETTINGS.naming[field] ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => resetField(field)}
+                  >
+                    {t('naming.resetToDefault')}
+                  </button>
+                ) : null}
+              </div>
+              {strategy ? tokenBar : null}
+            </div>
+          );
+        },
+      )}
+
+      {strategy ? null : <div className="px-4 py-2.5">{tokenBar}</div>}
+
+      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
         <label className="text-sm font-medium" htmlFor="naming-separator">
           {t('naming.separator')}
         </label>
         <div className="flex items-center gap-2">
-          <input
-            id="naming-separator"
-            type="text"
-            className="input input-bordered w-full max-w-xs font-mono"
-            value={naming.separator}
-            onChange={(event) => persist({ ...naming, separator: event.target.value })}
-          />
           {naming.separator !== DEFAULT_SETTINGS.naming.separator ? (
             <button
               type="button"
@@ -146,61 +194,16 @@ export function NamingTemplateEditor({
               {t('naming.resetSeparator')}
             </button>
           ) : null}
+          <input
+            id="naming-separator"
+            type="text"
+            className="input input-bordered input-sm w-24 text-center font-mono"
+            value={naming.separator}
+            onChange={(event) => persist({ ...naming, separator: event.target.value })}
+          />
         </div>
       </div>
-
-      <div className="space-y-4">
-        {(strategy
-          ? TEMPLATE_FIELDS.filter(({ field }) => field === strategy)
-          : TEMPLATE_FIELDS
-        ).map(({ field, labelKey, descriptionKey, sample }) => {
-          const id = `naming-template-${field}`;
-          const resolvedSample: GroupNameContext = {
-            ...sample,
-            category: sample.category ? t(`categories.${sample.category}`) : '',
-          };
-          const preview = formatGroupName(naming[field], resolvedSample, naming.separator);
-          return (
-            <div key={field} className="rounded-box border border-base-300 p-4">
-              <div className="flex flex-col gap-2">
-                <div>
-                  <label className="text-sm font-medium" htmlFor={id}>
-                    {t(labelKey)}
-                  </label>
-                  <p className="text-xs opacity-60">{t(descriptionKey)}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    id={id}
-                    ref={(element) => {
-                      inputs.current[field] = element;
-                    }}
-                    type="text"
-                    className="input input-bordered w-full max-w-md font-mono"
-                    value={naming[field]}
-                    onFocus={() => setActiveField(field)}
-                    onChange={(event) => updateField(field, event.target.value)}
-                  />
-                  {naming[field] !== DEFAULT_SETTINGS.naming[field] ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => resetField(field)}
-                    >
-                      {t('naming.resetToDefault')}
-                    </button>
-                  ) : null}
-                </div>
-                <div className="rounded-box bg-base-200 px-3 py-2 text-sm">
-                  <span className="opacity-60">{t('naming.preview')} </span>
-                  <span className="font-semibold">{preview || t('naming.emptyPreview')}</span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </>
+    </div>
   );
 }
 
