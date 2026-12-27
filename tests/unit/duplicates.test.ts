@@ -256,3 +256,69 @@ describe('bulk deduplication planning', () => {
     ).toEqual([2, 4]);
   });
 });
+
+describe('pendingUrl resolution', () => {
+  it('matches pendingUrl on navigating and candidate tabs', () => {
+    const navigating: DuplicateTab = {
+      id: 2,
+      windowId: 20,
+      url: '',
+      pendingUrl: 'https://foo.com/bar',
+    };
+    expect(
+      findDuplicateMatch(navigating, [
+        { id: 1, windowId: 10, url: '', pendingUrl: 'https://foo.com/bar' },
+      ])?.id,
+    ).toBe(1);
+    expect(
+      findDuplicateMatch(navigating, [{ id: 1, windowId: 10, url: 'https://foo.com/bar' }])?.id,
+    ).toBe(1);
+    expect(
+      findDuplicateMatch({ id: 2, windowId: 20, url: 'https://foo.com/bar' }, [
+        { id: 1, windowId: 10, url: '', pendingUrl: 'https://foo.com/bar' },
+      ])?.id,
+    ).toBe(1);
+  });
+
+  it('prefers pendingUrl over url', () => {
+    expect(
+      findDuplicateMatch(
+        { id: 2, windowId: 20, url: 'https://old.example/', pendingUrl: 'https://foo.com/bar' },
+        [{ id: 1, windowId: 10, url: 'https://foo.com/bar' }],
+      )?.id,
+    ).toBe(1);
+    expect(
+      findDuplicateMatch(
+        { id: 2, windowId: 20, url: 'https://old.example/', pendingUrl: 'https://foo.com/bar' },
+        [{ id: 1, windowId: 10, url: 'https://old.example/' }],
+      ),
+    ).toBeNull();
+  });
+
+  it('deduplicates simultaneous pendingUrl tabs', () => {
+    expect(
+      planDeduplication(
+        [
+          {
+            id: 1,
+            windowId: 10,
+            url: '',
+            pendingUrl: 'https://foo.com/bar',
+            active: true,
+          },
+          { id: 2, windowId: 10, url: '', pendingUrl: 'https://foo.com/bar' },
+        ],
+        10,
+      ),
+    ).toEqual([2]);
+    expect(
+      planDeduplication(
+        [
+          { id: 1, windowId: 10, url: 'https://foo.com/bar', active: true },
+          { id: 2, windowId: 10, url: '', pendingUrl: 'https://foo.com/bar' },
+        ],
+        10,
+      ),
+    ).toEqual([2]);
+  });
+});
