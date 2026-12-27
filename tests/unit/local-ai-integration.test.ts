@@ -17,6 +17,7 @@ interface FakeTab {
   windowId: number;
   url?: string;
   title?: string;
+  status?: string;
   pinned: boolean;
   groupId: number;
   active: boolean;
@@ -54,12 +55,18 @@ function createHarness(
   const tabs: FakeTab[] = [];
   const groups: FakeGroup[] = [];
 
-  function addTab(input: { url?: string; title?: string; pinned?: boolean }): FakeTab {
+  function addTab(input: {
+    url?: string;
+    title?: string;
+    status?: string;
+    pinned?: boolean;
+  }): FakeTab {
     const tab: FakeTab = {
       id: nextTabId++,
       windowId: 1,
       url: input.url,
       title: input.title ?? input.url ?? '',
+      status: input.status,
       pinned: input.pinned ?? false,
       groupId: -1,
       active: false,
@@ -552,6 +559,77 @@ describe('CP5.3 executor Local AI cache integration', () => {
       ok: true,
       data: { groupCount: 0, groupedTabCount: 0 },
     });
+    await expect(getAiCacheEntry('quiet-one.org')).resolves.toBeUndefined();
+    expect(h.store.tt_ai_cache).toEqual({});
+  });
+
+  it('does not poison the cache on transient AI failures and retries on the next pass', async () => {
+    const h = createHarness({ ai: { enabled: true }, autoGrouping: true });
+    vi.stubGlobal('chrome', h.chrome);
+    const classify = vi
+      .fn<ClassifyMock>()
+      .mockRejectedValueOnce(new Error('transient failure'))
+      .mockResolvedValue('development');
+    const provider = createFakeProvider({ classify });
+    setAiProvider(provider);
+
+    const tab = h.addTab({ url: 'https://quiet-one.org/x', title: 'Quiet one' });
+
+    await handleTabNavigation(1, tab.id);
+    expect(classify).toHaveBeenCalledTimes(1);
+    await expect(getAiCacheEntry('quiet-one.org')).resolves.toBeUndefined();
+
+    await handleTabNavigation(1, tab.id);
+    expect(classify).toHaveBeenCalledTimes(2);
+    await expect(getAiCacheEntry('quiet-one.org')).resolves.toMatchObject({
+      categoryId: 'development',
+    });
+  });
+
+  it('caches deliberate null AI responses', async () => {
+    const h = createHarness({ ai: { enabled: true } });
+    vi.stubGlobal('chrome', h.chrome);
+    const provider = createFakeProvider({
+      classify: vi.fn<ClassifyMock>(async () => null),
+    });
+    setAiProvider(provider);
+
+    h.addTab({ url: 'https://quiet-one.org/x', title: 'Quiet one' });
+    h.addTab({ url: 'https://quiet-one.org/y', title: 'Quiet one' });
+
+    await groupWindowNow(1);
+
+    await expect(getAiCacheEntry('quiet-one.org')).resolves.toMatchObject({
+      categoryId: null,
+      source: 'ai',
+    });
+  });
+
+  it('skips AI classification for loading tabs with empty titles until they complete', async () => {
+    const h = createHarness({ ai: { enabled: true }, autoGrouping: true });
+    vi.stubGlobal('chrome', h.chrome);
+    const provider = createFakeProvider();
+    setAiProvider(provider);
+    h.addTab({ url: 'https://quiet-one.org/x', title: '', status: 'loading' });
+    const loading = h.addTab({ url: 'https://quiet-one.org/y', title: '', status: 'loading' });
+
+    await handleTabNavigation(1, loading.id);
+
+    expect(provider.classify).not.toHaveBeenCalled();
+    expect(h.store.tt_ai_cache).toEqual({});
+    expect(h.getGroups()).toEqual([]);
+
+    for (const tab of h.getTabs()) {
+      tab.status = 'complete';
+      tab.title = 'Quiet one';
+    }
+    await handleTabNavigation(1, loading.id);
+
+    expect(provider.classify).toHaveBeenCalledTimes(1);
+    expect(h.getGroups()).toHaveLength(1);
+    await expect(getAiCacheEntry('quiet-one.org')).resolves.toMatchObject({
+      categoryId: 'development',
+    });
   });
 
   it('uses the same AI cache path during auto-grouping on tab navigation', async () => {
@@ -575,6 +653,38 @@ describe('CP5.3 executor Local AI cache integration', () => {
     expect(provider.classify).toHaveBeenCalledTimes(1);
     await expect(getAiCacheEntry('quiet-one.org')).resolves.toMatchObject({
       categoryId: 'development',
+    });
+  });
+
+  it('reports downloading immediately while getAvailability is still pending', async () => {
+    const h = createHarness({ ai: { enabled: false } });
+    vi.stubGlobal('chrome', h.chrome);
+    let resolveAvailability: ((status: AiAvailabilityStatus) => void) | undefined;
+    const availability = vi.fn<AvailabilityMock>(() => {
+      if (resolveAvailability) return Promise.resolve({ state: 'available' });
+      return new Promise<AiAvailabilityStatus>((resolve) => {
+        resolveAvailability = resolve;
+      });
+    });
+    const provider = createFakeProvider({
+      getAvailability: availability,
+      ensureModelReady: vi.fn<EnsureReadyMock>(async () => undefined),
+    });
+    setAiProvider(provider);
+
+    const enablePromise = handleMessage({ type: 'ENABLE_AI_AND_DOWNLOAD' });
+    const immediate = await handleMessage({ type: 'GET_AI_STATUS' });
+    expect(immediate).toEqual({
+      ok: true,
+      data: { state: 'downloading', downloadProgress: 0 },
+    });
+    expect(availability).toHaveBeenCalledTimes(1);
+
+    resolveAvailability?.({ state: 'available' });
+    await expect(enablePromise).resolves.toEqual({ ok: true, data: { state: 'available' } });
+    await expect(handleMessage({ type: 'GET_AI_STATUS' })).resolves.toEqual({
+      ok: true,
+      data: { state: 'available' },
     });
   });
 

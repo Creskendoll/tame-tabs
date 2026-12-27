@@ -47,10 +47,15 @@ function createHarness(settingsOverrides: Partial<ExtensionSettings> = {}) {
   const tabs: FakeTab[] = [];
   const groups: FakeGroup[] = [];
   const listeners = {
+    startup: [] as Listener[],
     tabUpdated: [] as Listener[],
     tabRemoved: [] as Listener[],
     tabDetached: [] as Listener[],
+    tabAttached: [] as Listener[],
     groupRemoved: [] as Listener[],
+    groupMoved: [] as Listener[],
+    groupUpdated: [] as Listener[],
+    windowRemoved: [] as Listener[],
     command: [] as Listener[],
     message: [] as Listener[],
   };
@@ -209,11 +214,14 @@ function createHarness(settingsOverrides: Partial<ExtensionSettings> = {}) {
       onUpdated: { addListener: (fn: Listener) => listeners.tabUpdated.push(fn) },
       onRemoved: { addListener: (fn: Listener) => listeners.tabRemoved.push(fn) },
       onDetached: { addListener: (fn: Listener) => listeners.tabDetached.push(fn) },
+      onAttached: { addListener: (fn: Listener) => listeners.tabAttached.push(fn) },
     },
     tabGroups: {
       query: queryGroups,
       update: updateGroup,
       onRemoved: { addListener: (fn: Listener) => listeners.groupRemoved.push(fn) },
+      onMoved: { addListener: (fn: Listener) => listeners.groupMoved.push(fn) },
+      onUpdated: { addListener: (fn: Listener) => listeners.groupUpdated.push(fn) },
     },
     commands: {
       getAll: vi.fn<() => Promise<Array<{ name: string; description: string; shortcut: string }>>>(
@@ -232,12 +240,17 @@ function createHarness(settingsOverrides: Partial<ExtensionSettings> = {}) {
       ),
       onCommand: { addListener: (fn: Listener) => listeners.command.push(fn) },
     },
-    runtime: { onMessage: { addListener: (fn: Listener) => listeners.message.push(fn) } },
+    runtime: {
+      id: 'tame-tabs-extension',
+      onStartup: { addListener: (fn: Listener) => listeners.startup.push(fn) },
+      onMessage: { addListener: (fn: Listener) => listeners.message.push(fn) },
+    },
     windows: {
       getLastFocused: vi.fn<() => Promise<{ id: number }>>(async () => ({ id: 1 })),
       getAll: vi.fn<(options: { windowTypes?: string[] }) => Promise<Array<{ id: number }>>>(
         async () => [{ id: 1 }],
       ),
+      onRemoved: { addListener: (fn: Listener) => listeners.windowRemoved.push(fn) },
     },
   };
 
@@ -261,12 +274,18 @@ function createHarness(settingsOverrides: Partial<ExtensionSettings> = {}) {
     return (store.tt_managed_groups as Record<string, ManagedGroupRecord>) ?? {};
   }
 
-  function emitTabUpdatedSync(tabId: number, changeInfo: { url?: string; status?: string }) {
+  function emitTabUpdatedSync(
+    tabId: number,
+    changeInfo: { url?: string; status?: string; pinned?: boolean; groupId?: number },
+  ) {
     const tab = { ...getTab(tabId) };
     for (const listener of listeners.tabUpdated) listener(tabId, changeInfo, tab);
   }
 
-  async function emitTabUpdated(tabId: number, changeInfo: { url?: string; status?: string }) {
+  async function emitTabUpdated(
+    tabId: number,
+    changeInfo: { url?: string; status?: string; pinned?: boolean; groupId?: number },
+  ) {
     emitTabUpdatedSync(tabId, changeInfo);
     await flush();
   }
@@ -303,23 +322,65 @@ function createHarness(settingsOverrides: Partial<ExtensionSettings> = {}) {
     await flush();
   }
 
+  async function emitTabAttached(tabId: number, newWindowId: number) {
+    const tab = getTab(tabId);
+    const oldWindowId = tab.windowId;
+    tab.windowId = newWindowId;
+    tab.groupId = -1;
+    for (const listener of listeners.tabAttached) {
+      listener(tabId, { oldWindowId, oldPosition: 0, newWindowId, newPosition: 0 });
+    }
+    await flush();
+  }
+
+  async function emitGroupMoved(groupId: number, newWindowId: number) {
+    const group = groups.find((candidate) => candidate.id === groupId);
+    if (!group) throw new Error(`Group ${groupId} not found`);
+    group.windowId = newWindowId;
+    for (const listener of listeners.groupMoved) listener({ ...group });
+    await flush();
+  }
+
+  async function emitGroupUpdated(groupId: number, newWindowId?: number) {
+    const group = groups.find((candidate) => candidate.id === groupId);
+    if (!group) throw new Error(`Group ${groupId} not found`);
+    if (newWindowId !== undefined) group.windowId = newWindowId;
+    for (const listener of listeners.groupUpdated) listener({ ...group });
+    await flush();
+  }
+
+  async function emitStartup() {
+    for (const listener of listeners.startup) listener();
+    await flush();
+  }
+
+  async function emitWindowRemoved(windowId: number) {
+    for (const listener of listeners.windowRemoved) listener(windowId);
+    await flush();
+  }
+
   async function emitCommand(command: string) {
     for (const listener of listeners.command) listener(command);
     await flush();
   }
 
-  function sendMessage(request: unknown): Promise<any> {
+  function sendMessage(request: unknown, sender: { id?: string } = {}): Promise<any> {
     return new Promise((resolve) => {
-      for (const listener of listeners.message) listener(request, {}, resolve);
+      for (const listener of listeners.message) listener(request, sender, resolve);
     });
   }
 
   function listenerCounts() {
     return {
+      startup: listeners.startup.length,
       tabUpdated: listeners.tabUpdated.length,
       tabRemoved: listeners.tabRemoved.length,
       tabDetached: listeners.tabDetached.length,
+      tabAttached: listeners.tabAttached.length,
       groupRemoved: listeners.groupRemoved.length,
+      groupMoved: listeners.groupMoved.length,
+      groupUpdated: listeners.groupUpdated.length,
+      windowRemoved: listeners.windowRemoved.length,
       command: listeners.command.length,
       message: listeners.message.length,
     };
@@ -338,7 +399,12 @@ function createHarness(settingsOverrides: Partial<ExtensionSettings> = {}) {
     emitTabUpdatedSync,
     emitTabRemoved,
     emitTabDetached,
+    emitTabAttached,
     emitGroupRemoved,
+    emitGroupMoved,
+    emitGroupUpdated,
+    emitStartup,
+    emitWindowRemoved,
     emitCommand,
     sendMessage,
     flush,
@@ -1232,6 +1298,124 @@ describe('message router', () => {
   });
 });
 
+describe('session-safe lifecycle listeners', () => {
+  it('clears stale managed group records on browser startup', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: false, minTabsPerGroup: 2 });
+    h.addTab({ url: 'https://example.de/1' });
+    h.addTab({ url: 'https://example.de/2' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(Object.keys(h.managedRecords())).toHaveLength(1);
+
+    await h.emitStartup();
+
+    expect(h.managedRecords()).toEqual({});
+  });
+
+  it('clears managed groups once on window removal and ignores per-tab closing spam', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: false, minTabsPerGroup: 2 });
+    const first = h.addTab({ url: 'https://example.de/1' });
+    const second = h.addTab({ url: 'https://example.de/2' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(Object.keys(h.managedRecords())).toHaveLength(1);
+    h.chrome.tabs.ungroup.mockClear();
+
+    await h.emitTabRemoved(first.id, true);
+    await h.emitTabRemoved(second.id, true);
+
+    expect(h.chrome.tabs.ungroup).not.toHaveBeenCalled();
+    expect(Object.keys(h.managedRecords())).toHaveLength(1);
+
+    await h.emitWindowRemoved(1);
+
+    expect(h.managedRecords()).toEqual({});
+  });
+
+  it('auto-groups a tab dragged into another window via tabs.onAttached', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: true, minTabsPerGroup: 2 });
+    h.addTab({ url: 'https://example.de/a', windowId: 2 });
+    h.addTab({ url: 'https://example.de/b', windowId: 2 });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 2 });
+    const groupId = h.getGroups()[0]?.id;
+    expect(groupId).toBeDefined();
+
+    const dragged = h.addTab({ url: 'https://example.de/about', windowId: 1 });
+    await h.emitTabAttached(dragged.id, 2);
+
+    expect(h.getTab(dragged.id).windowId).toBe(2);
+    expect(h.getTab(dragged.id).groupId).toBe(groupId);
+  });
+
+  it('syncs managed group windowId on tabGroups.onMoved and onUpdated', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: false, minTabsPerGroup: 2 });
+    h.addTab({ url: 'https://example.de/a' });
+    h.addTab({ url: 'https://example.de/b' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    const group = h.getGroups()[0];
+    if (!group) throw new Error('Expected managed group');
+
+    await h.emitGroupMoved(group.id, 2);
+    expect(h.managedRecords()[String(group.id)]?.windowId).toBe(2);
+
+    await h.emitGroupUpdated(group.id, 1);
+    expect(h.managedRecords()[String(group.id)]?.windowId).toBe(1);
+  });
+
+  it('dissolves a small managed group when a tab is pinned', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: false, minTabsPerGroup: 2 });
+    const first = h.addTab({ url: 'https://example.de/1' });
+    const second = h.addTab({ url: 'https://example.de/2' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(Object.keys(h.managedRecords())).toHaveLength(1);
+
+    const pinned = h.getTab(second.id);
+    pinned.pinned = true;
+    pinned.groupId = -1;
+    await h.emitTabUpdated(second.id, { pinned: true });
+
+    expect(h.getTab(first.id).groupId).toBe(-1);
+    expect(h.managedRecords()).toEqual({});
+  });
+
+  it('dissolves a small managed group when a tab is dragged out of its group', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: false, minTabsPerGroup: 2 });
+    const first = h.addTab({ url: 'https://example.de/1' });
+    const second = h.addTab({ url: 'https://example.de/2' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(Object.keys(h.managedRecords())).toHaveLength(1);
+
+    h.getTab(second.id).groupId = -1;
+    await h.emitTabUpdated(second.id, { groupId: -1 });
+
+    expect(h.getTab(first.id).groupId).toBe(-1);
+    expect(h.managedRecords()).toEqual({});
+  });
+
+  it('refreshes {count} titles when pinning a tab leaves a surviving managed group', async () => {
+    const h = setup({
+      strategy: 'domain',
+      enabled: true,
+      autoGrouping: false,
+      minTabsPerGroup: 2,
+      naming: { ...DEFAULT_SETTINGS.naming, domain: '{domain} ({count})' },
+    });
+    h.addTab({ url: 'https://example.de/1' });
+    h.addTab({ url: 'https://example.de/2' });
+    const third = h.addTab({ url: 'https://example.de/3' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    const group = h.getGroups()[0];
+    if (!group) throw new Error('Expected managed group');
+    expect(group.title).toBe('Example (3)');
+
+    const pinned = h.getTab(third.id);
+    pinned.pinned = true;
+    pinned.groupId = -1;
+    await h.emitTabUpdated(third.id, { pinned: true });
+
+    expect(h.getGroups().find((candidate) => candidate.id === group.id)?.title).toBe('Example (2)');
+    expect(h.managedRecords()[String(group.id)]?.defaultTitle).toBe('Example (2)');
+  });
+});
+
 describe('background service worker startup', () => {
   it('registers all Chrome event listeners synchronously at top level', async () => {
     vi.resetModules();
@@ -1242,10 +1426,15 @@ describe('background service worker startup', () => {
     await import('../../src/background/index');
 
     expect(h.listenerCounts()).toEqual({
+      startup: 1,
       tabUpdated: 1,
       tabRemoved: 1,
       tabDetached: 1,
+      tabAttached: 1,
       groupRemoved: 1,
+      groupMoved: 1,
+      groupUpdated: 1,
+      windowRemoved: 1,
       command: 1,
       message: 1,
     });
