@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "Organize separadores do navegador automática ou manualmente em grupos de separadores Chrome organizados."
+  },
+  "cmdGroupTabsNow": {
+    "message": "Agrupar separadores da janela atual agora"
+  },
+  "cmdToggleAutoGrouping": {
+    "message": "Alternar agrupamento automático de separadores"
+  },
+  "cmdDeduplicateTabsNow": {
+    "message": "Fechar separadores duplicados nas janelas abertas"
+  }
+}

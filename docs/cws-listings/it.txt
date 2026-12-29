@@ -1,0 +1,28 @@
+Tame Tabs mantiene ordinato il browser raggruppando le schede correlate e chiudendo i duplicati prima che si accumulino. Tutto funziona al 100% in locale, senza account, server o tracciamento.
+
+🗂️ Tre strategie di raggruppamento
+• Sottodirectory: raggruppa le schede in base ai segmenti di percorso condivisi (es. YouTube • Watch)
+• Dominio di base: raggruppa le schede che condividono lo stesso dominio.
+• Categoria del sito: ordina le schede in categorie integrate o secondo le tue regole personalizzate.
+
+🧹 Prevenzione delle schede duplicate
+• Chiude automaticamente le schede duplicate aperte o navigate di recente.
+• Disponibile anche su richiesta tramite le opzioni o una scorciatoia da tastiera.
+
+🎛️ Controllo e personalizzazione totali
+• Modelli personalizzati per i nomi dei gruppi con anteprima dal vivo.
+• Categorie personalizzate, colori personalizzabili per le categorie e regole di dominio.
+• Rinomina, ricolora, rimuovi dal gruppo o sciogli i gruppi di schede come preferisci.
+• Supporto per diverse lingue e tema scuro.
+
+⌨️ Scorciatoie da tastiera
+• Raggruppa le schede nella finestra attiva.
+• Attiva/disattiva il raggruppamento automatico delle schede.
+• Chiudi le schede duplicate nelle finestre aperte.
+
+🔒 Privacy al primo posto
+Tutte le ispezioni delle schede, il raggruppamento e i controlli dei duplicati avvengono localmente sul tuo dispositivo. Nessun dato lascia il tuo browser. L'IA locale opzionale usa l'API LanguageModel integrata di Chrome sul dispositivo ed è disattivata per impostazione predefinita.
+
+💻 Completamente open source
+Puoi controllare il codice o installare la tua versione dai sorgenti.
+https://github.com/Creskendoll/tame-tabs

@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "Automatically or manually organize browser tabs into clean Chrome Tab Groups."
+  },
+  "cmdGroupTabsNow": {
+    "message": "Group tabs in the current window now"
+  },
+  "cmdToggleAutoGrouping": {
+    "message": "Toggle automatic tab grouping"
+  },
+  "cmdDeduplicateTabsNow": {
+    "message": "Close duplicate tabs across open windows"
+  }
+}

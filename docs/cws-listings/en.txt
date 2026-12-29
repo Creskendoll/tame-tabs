@@ -1,0 +1,28 @@
+Tame Tabs keeps your browser organized by grouping related tabs and closing duplicates before they pile up. Everything runs 100% locally with no accounts, no servers, and no tracking.
+
+🗂️ Three grouping strategies
+• Subdirectory: groups tabs by their shared path segments (e.g. YouTube • Watch)
+• Base Domain: groups tabs that share the same domain.
+• Site Category: sorts tabs into built-in categories or your custom rules.
+
+🧹 Duplicate tab prevention
+• Automatically closes newly opened or navigated duplicate tabs.
+• Also available on demand via Options or with a keyboard shortcut.
+
+🎛️ Full control & customization
+• Custom group naming templates with live previews.
+• Custom categories, customizable colors for categories, and domain rules.
+• Rename, recolor, ungroup, or dissolve tab groups as you wish.
+• Several languages and dark theme support.
+
+⌨️ Keyboard shortcuts
+• Group tabs in the current window.
+• Toggle automatic tab grouping.
+• Close duplicate tabs across open windows.
+
+🔒 Privacy first
+All tab inspection, grouping, and duplicate checks happen locally on your device. No data leaves your browser. Optional Local AI uses Chrome's built-in on-device LanguageModel API and is disabled by default.
+
+💻 Fully open source
+You can audit the code or install your own version from the source.
+https://github.com/Creskendoll/tame-tabs

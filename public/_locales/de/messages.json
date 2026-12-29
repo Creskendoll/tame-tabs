@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "Browser-Tabs automatisch oder manuell in übersichtlichen Chrome-Tab-Gruppen organisieren."
+  },
+  "cmdGroupTabsNow": {
+    "message": "Tabs im aktuellen Fenster jetzt gruppieren"
+  },
+  "cmdToggleAutoGrouping": {
+    "message": "Automatische Tab-Gruppierung umschalten"
+  },
+  "cmdDeduplicateTabsNow": {
+    "message": "Doppelte Tabs über offene Fenster hinweg schließen"
+  }
+}

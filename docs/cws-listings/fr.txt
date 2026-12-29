@@ -1,0 +1,28 @@
+Tame Tabs garde votre navigateur organisé en regroupant les onglets associés et en fermant les doublons avant qu’ils ne s’accumulent. Tout fonctionne 100 % localement, sans compte, sans serveur et sans suivi.
+
+🗂️ Trois stratégies de regroupement
+• Sous-répertoire : regroupe les onglets par segments de chemin communs (par ex. YouTube • Watch)
+• Domaine de base : regroupe les onglets qui partagent le même domaine.
+• Catégorie de site : classe les onglets dans des catégories intégrées ou selon vos propres règles.
+
+🧹 Prévention des onglets en double
+• Ferme automatiquement les onglets en double nouvellement ouverts ou navigués.
+• Également disponible à la demande via les options ou un raccourci clavier.
+
+🎛️ Contrôle et personnalisation complets
+• Modèles de noms de groupe personnalisés avec aperçu en direct.
+• Catégories personnalisées, couleurs personnalisables pour les catégories et règles de domaine.
+• Renommez, recolorez, dégroupez ou dissolvez les groupes d’onglets comme vous le souhaitez.
+• Prise en charge de plusieurs langues et d’un thème sombre.
+
+⌨️ Raccourcis clavier
+• Regrouper les onglets de la fenêtre active.
+• Basculer le regroupement automatique des onglets.
+• Fermer les onglets en double dans les fenêtres ouvertes.
+
+🔒 Confidentialité avant tout
+Toute l’inspection des onglets, le regroupement et la détection des doublons se font localement sur votre appareil. Aucune donnée ne quitte votre navigateur. L’IA locale optionnelle utilise l’API LanguageModel intégrée sur l’appareil de Chrome et est désactivée par défaut.
+
+💻 Entièrement open source
+Vous pouvez auditer le code ou installer votre propre version à partir des sources.
+https://github.com/Creskendoll/tame-tabs

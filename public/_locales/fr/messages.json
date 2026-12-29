@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "Organisez automatiquement ou manuellement vos onglets en groupes d’onglets Chrome clairs."
+  },
+  "cmdGroupTabsNow": {
+    "message": "Regrouper maintenant les onglets de la fenêtre active"
+  },
+  "cmdToggleAutoGrouping": {
+    "message": "Basculer le regroupement automatique des onglets"
+  },
+  "cmdDeduplicateTabsNow": {
+    "message": "Fermer les onglets en double dans les fenêtres ouvertes"
+  }
+}

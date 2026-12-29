@@ -1,0 +1,28 @@
+O Tame Tabs mantém o seu navegador organizado, agrupando separadores relacionados e fechando duplicados antes que se acumulem. Tudo funciona 100% localmente, sem contas, servidores ou rastreamento.
+
+🗂️ Três estratégias de agrupamento
+• Subdiretório: agrupa separadores pelos segmentos de caminho partilhados (ex.: YouTube • Watch)
+• Domínio base: agrupa separadores que partilham o mesmo domínio.
+• Categoria do site: organiza separadores em categorias integradas ou nas suas próprias regras.
+
+🧹 Prevenção de separadores duplicados
+• Fecha automaticamente separadores duplicados recém-abertos ou navegados.
+• Também disponível a pedido nas opções ou através de um atalho de teclado.
+
+🎛️ Controlo e personalização completos
+• Modelos personalizados de nomes de grupo com pré-visualização em direto.
+• Categorias personalizadas, cores personalizáveis para categorias e regras de domínio.
+• Muda o nome, a cor, desagrupa ou dissolve grupos de separadores como quiseres.
+• Suporte para vários idiomas e tema escuro.
+
+⌨️ Atalhos de teclado
+• Agrupar separadores na janela atual.
+• Alternar agrupamento automático de separadores.
+• Fechar separadores duplicados nas janelas abertas.
+
+🔒 Privacidade em primeiro lugar
+Toda a inspeção de separadores, o agrupamento e a verificação de duplicados acontecem localmente no teu dispositivo. Nenhum dado sai do teu navegador. A IA local opcional usa a API LanguageModel integrada do Chrome no dispositivo e está desativada por predefinição.
+
+💻 Totalmente de código aberto
+Podes auditar o código ou instalar a tua própria versão a partir do código-fonte.
+https://github.com/Creskendoll/tame-tabs

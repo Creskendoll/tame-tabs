@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "Organiza automática o manualmente las pestañas del navegador en grupos de pestañas de Chrome ordenados."
+  },
+  "cmdGroupTabsNow": {
+    "message": "Agrupar ahora las pestañas de la ventana actual"
+  },
+  "cmdToggleAutoGrouping": {
+    "message": "Alternar la agrupación automática de pestañas"
+  },
+  "cmdDeduplicateTabsNow": {
+    "message": "Cerrar pestañas duplicadas en las ventanas abiertas"
+  }
+}

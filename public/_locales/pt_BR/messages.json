@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "Organize abas do navegador automaticamente ou manualmente em grupos de abas do Chrome organizados."
+  },
+  "cmdGroupTabsNow": {
+    "message": "Agrupar abas da janela atual agora"
+  },
+  "cmdToggleAutoGrouping": {
+    "message": "Alternar agrupamento automático de abas"
+  },
+  "cmdDeduplicateTabsNow": {
+    "message": "Fechar abas duplicadas nas janelas abertas"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "Organizza automaticamente o manualmente le schede del browser in gruppi di schede Chrome ordinati."
+  },
+  "cmdGroupTabsNow": {
+    "message": "Raggruppa ora le schede nella finestra attiva"
+  },
+  "cmdToggleAutoGrouping": {
+    "message": "Attiva/disattiva il raggruppamento automatico delle schede"
+  },
+  "cmdDeduplicateTabsNow": {
+    "message": "Chiudi le schede duplicate nelle finestre aperte"
+  }
+}
