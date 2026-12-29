@@ -73,7 +73,7 @@ describe('settings storage repository', () => {
     expect(settings.autoGrouping).toBe(true);
     expect(settings.minTabsPerGroup).toBe(4);
     expect(settings.naming.domain).toBe('{domain}.{tld}');
-    expect(settings.naming.subdirectory).toBe('{domain}{sep}{pathSegment}');
+    expect(settings.naming.subdirectory).toBe('{domain}{sep}{path:first}');
     expect(settings.naming.separator).toBe(' • ');
 
     store[SETTINGS_KEY] = { minTabsPerGroup: 1 };

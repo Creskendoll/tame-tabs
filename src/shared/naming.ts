@@ -4,14 +4,29 @@ export interface GroupNameContext {
   domain?: string;
   tld?: string;
   subdomain?: string;
+  pathFirst?: string;
+  pathLast?: string;
+  pathFull?: string;
+  /** Legacy alias for pathFirst when formatting `{pathSegment}`. */
   pathSegment?: string;
   category?: string;
   count?: number | string;
 }
 
-const TOKEN_REGEX = /\{(domain|tld|subdomain|pathSegment|category|count|sep)\}/g;
+const TOKEN_REGEX =
+  /\{(domain|tld|subdomain|path:first|path:last|path:full|pathSegment|category|count|sep)\}/g;
 
-type TokenName = 'domain' | 'tld' | 'subdomain' | 'pathSegment' | 'category' | 'count' | 'sep';
+type TokenName =
+  | 'domain'
+  | 'tld'
+  | 'subdomain'
+  | 'path:first'
+  | 'path:last'
+  | 'path:full'
+  | 'pathSegment'
+  | 'category'
+  | 'count'
+  | 'sep';
 
 interface RenderedPart {
   kind: 'literal' | 'token' | 'sep';
@@ -38,8 +53,13 @@ function tokenValue(name: Exclude<TokenName, 'sep'>, context: GroupNameContext):
       return context.tld ?? '';
     case 'subdomain':
       return context.subdomain ?? '';
+    case 'path:first':
     case 'pathSegment':
-      return context.pathSegment ?? '';
+      return context.pathFirst ?? context.pathSegment ?? '';
+    case 'path:last':
+      return context.pathLast ?? '';
+    case 'path:full':
+      return context.pathFull ?? '';
     case 'category':
       return context.category ?? '';
     case 'count':

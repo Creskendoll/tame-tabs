@@ -270,25 +270,53 @@ afterEach(() => {
 });
 
 describe('subdirectory managed group title refresh', () => {
-  it('keeps disambiguated subdirectory titles when naming templates and separators change', async () => {
+  it('refreshes titles live when switching between {path:first}, {path:last}, and {path:full}', async () => {
     const h = setup();
     seedCollidingPair(h);
-    const settings: ExtensionSettings = {
+
+    await refreshManagedGroupTitles({
       ...DEFAULT_SETTINGS,
       strategy: 'subdirectory',
       naming: {
         ...DEFAULT_SETTINGS.naming,
-        subdirectory: '{domain}.{tld}{sep}{pathSegment} ({count})',
+        subdirectory: '{domain}{sep}{path:first}',
+        separator: ' • ',
+      },
+    });
+    expect(h.getGroup(200)?.title).toBe('Github • Notefy');
+    expect(h.getGroup(201)?.title).toBe('Github • Tame-tabs');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Github • Notefy');
+    expect(h.managedRecords()['201']?.defaultTitle).toBe('Github • Tame-tabs');
+
+    await refreshManagedGroupTitles({
+      ...DEFAULT_SETTINGS,
+      strategy: 'subdirectory',
+      naming: {
+        ...DEFAULT_SETTINGS.naming,
+        subdirectory: '{domain}{sep}{path:last}',
+        separator: ' • ',
+      },
+    });
+    expect(h.getGroup(200)?.title).toBe('Github • Notefy • Pull');
+    expect(h.getGroup(201)?.title).toBe('Github • Tame-tabs • Pull');
+
+    await refreshManagedGroupTitles({
+      ...DEFAULT_SETTINGS,
+      strategy: 'subdirectory',
+      naming: {
+        ...DEFAULT_SETTINGS.naming,
+        subdirectory: '{domain}.{tld}{sep}{path:full} ({count})',
         separator: ' / ',
       },
-    };
-
-    await refreshManagedGroupTitles(settings);
-
-    expect(h.getGroup(200)?.title).toBe('Github.com / Notefy / Pull (2)');
-    expect(h.getGroup(201)?.title).toBe('Github.com / Tame-tabs / Pull (2)');
-    expect(h.managedRecords()['200']?.defaultTitle).toBe('Github.com / Notefy / Pull (2)');
-    expect(h.managedRecords()['201']?.defaultTitle).toBe('Github.com / Tame-tabs / Pull (2)');
+    });
+    expect(h.getGroup(200)?.title).toBe('Github.com / Creskendoll / Notefy / Pull (2)');
+    expect(h.getGroup(201)?.title).toBe('Github.com / Creskendoll / Tame-tabs / Pull (2)');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe(
+      'Github.com / Creskendoll / Notefy / Pull (2)',
+    );
+    expect(h.managedRecords()['201']?.defaultTitle).toBe(
+      'Github.com / Creskendoll / Tame-tabs / Pull (2)',
+    );
   });
 
   it('re-simplifies the remaining title when closing a tab dissolves the colliding group', async () => {
@@ -304,8 +332,8 @@ describe('subdirectory managed group title refresh', () => {
 
     expect(h.getGroup(201)).toBeUndefined();
     expect(h.managedRecords()['201']).toBeUndefined();
-    expect(h.getGroup(200)?.title).toBe('Github • Pull');
-    expect(h.managedRecords()['200']?.defaultTitle).toBe('Github • Pull');
+    expect(h.getGroup(200)?.title).toBe('Github • Creskendoll');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Github • Creskendoll');
   });
 
   it('re-simplifies remaining titles when DISSOLVE_MANAGED_GROUP removes the colliding group', async () => {
@@ -316,8 +344,8 @@ describe('subdirectory managed group title refresh', () => {
 
     expect(result.ok).toBe(true);
     expect(h.getGroup(201)).toBeUndefined();
-    expect(h.getGroup(200)?.title).toBe('Github • Pull');
-    expect(h.managedRecords()['200']?.defaultTitle).toBe('Github • Pull');
+    expect(h.getGroup(200)?.title).toBe('Github • Creskendoll');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Github • Creskendoll');
   });
 
   it('re-simplifies remaining titles when Chrome removes the colliding group', async () => {
@@ -328,6 +356,52 @@ describe('subdirectory managed group title refresh', () => {
     await handleGroupRemoved({ id: 201, windowId: 1 } as chrome.tabGroups.TabGroup);
 
     expect(h.managedRecords()['201']).toBeUndefined();
+    expect(h.getGroup(200)?.title).toBe('Github • Creskendoll');
+    expect(h.managedRecords()['200']?.defaultTitle).toBe('Github • Creskendoll');
+  });
+
+  it('re-simplifies a remaining group after its colliding org bubble group is dissolved', async () => {
+    const managed: Record<string, ManagedGroupRecord> = {
+      '200': {
+        groupId: 200,
+        windowId: 1,
+        groupKey: 'subdir:github.com/acme',
+        strategy: 'subdirectory',
+        createdAt: 1,
+        defaultTitle: 'Github • Acme',
+      },
+      '201': subdirectoryRecord(201, 'acme/acme-api/pull', 'Github • Acme-api'),
+    };
+    const h = setup({}, managed);
+    h.addGroup({ id: 200, title: 'Github • Acme' });
+    h.addGroup({ id: 201, title: 'Github • Acme-api' });
+    h.addTab({ url: 'https://github.com/acme/billing/pull/1', groupId: 200 });
+    h.addTab({ url: 'https://github.com/acme/billing/pull/2', groupId: 200 });
+    h.addTab({ url: 'https://github.com/acme/acme-api/pull/1', groupId: 201 });
+    h.addTab({ url: 'https://github.com/acme/acme-api/pull/2', groupId: 201 });
+
+    const result = await handleMessage({ type: 'DISSOLVE_MANAGED_GROUP', groupId: 200 });
+
+    expect(result.ok).toBe(true);
+    expect(h.getGroup(200)).toBeUndefined();
+    expect(h.getGroup(201)?.title).toBe('Github • Acme');
+    expect(h.managedRecords()['201']?.defaultTitle).toBe('Github • Acme');
+  });
+
+  it('re-simplifies remaining titles under {path:last} when a colliding group is removed', async () => {
+    const h = setup({
+      naming: {
+        ...DEFAULT_SETTINGS.naming,
+        subdirectory: '{domain}{sep}{path:last}',
+        separator: ' • ',
+      },
+    });
+    seedCollidingPair(h);
+
+    const result = await handleMessage({ type: 'DISSOLVE_MANAGED_GROUP', groupId: 201 });
+
+    expect(result.ok).toBe(true);
+    expect(h.getGroup(201)).toBeUndefined();
     expect(h.getGroup(200)?.title).toBe('Github • Pull');
     expect(h.managedRecords()['200']?.defaultTitle).toBe('Github • Pull');
   });
@@ -348,7 +422,7 @@ describe('subdirectory managed group title refresh', () => {
 
     expect(h.getGroup(200)?.title).toBe('My PRs');
     expect(h.managedRecords()['200']).toMatchObject({
-      defaultTitle: 'Github • Pull',
+      defaultTitle: 'Github • Creskendoll',
       customTitle: true,
     });
     expect(h.updateGroup.mock.calls.filter(([groupId]) => groupId === 200)).toEqual([]);
@@ -682,7 +756,7 @@ describe('managed group lifecycle hardening', () => {
 
     const groups = h.getGroups();
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.title).toBe('Example • Bar');
+    expect(groups[0]?.title).toBe('Example • Foo');
     expect(
       h
         .getTabs()

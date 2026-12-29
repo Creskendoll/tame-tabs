@@ -47,7 +47,7 @@ export interface DomainCategoryRule {
 }
 
 export interface NamingTemplates {
-  /** Default: "{domain}{sep}{pathSegment}" (falls back to "{domain}" for root-only groups) */
+  /** Default: "{domain}{sep}{path:first}" (falls back to "{domain}" for root-only groups) */
   subdirectory: string;
   /** Default: "{domain}" (auto-switches to "{domain}.{tld}" on same-window TLD collision) */
   domain: string;
@@ -96,7 +96,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   colorMode: 'deterministic',
   fixedColor: 'blue',
   naming: {
-    subdirectory: '{domain}{sep}{pathSegment}',
+    subdirectory: '{domain}{sep}{path:first}',
     domain: '{domain}',
     category: '{category}',
     separator: ' • ',

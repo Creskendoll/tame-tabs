@@ -18,6 +18,23 @@ describe('normalizeSettings', () => {
     }
   });
 
+  it('migrates legacy {pathSegment} templates to {path:first} on read', () => {
+    expect(
+      normalizeSettings({ naming: { subdirectory: '{domain}{sep}{pathSegment}' } }).naming
+        .subdirectory,
+    ).toBe(DEFAULT_SETTINGS.naming.subdirectory);
+    expect(
+      normalizeSettings({ naming: { subdirectory: '{domain} ({pathSegment})' } }).naming
+        .subdirectory,
+    ).toBe('{domain} ({path:first})');
+    expect(
+      normalizeSettings({ naming: { domain: '{domain}{sep}{pathSegment}' } }).naming.domain,
+    ).toBe('{domain}{sep}{path:first}');
+    expect(
+      normalizeSettings({ naming: { category: '{category} ({pathSegment})' } }).naming.category,
+    ).toBe('{category} ({path:first})');
+  });
+
   it('coerces legacy themes and locales while rejecting invalid values', () => {
     expect(normalizeSettings({ theme: 'playful' }).theme).toBe('light');
     expect(normalizeSettings({ theme: 'bogus' }).theme).toBe('system');

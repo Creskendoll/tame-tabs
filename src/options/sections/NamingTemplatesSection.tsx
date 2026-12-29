@@ -13,7 +13,9 @@ const TOKENS = [
   { token: '{domain}', hintKey: 'tokens.domain' },
   { token: '{tld}', hintKey: 'tokens.tld' },
   { token: '{subdomain}', hintKey: 'tokens.subdomain' },
-  { token: '{pathSegment}', hintKey: 'tokens.pathSegment' },
+  { token: '{path:first}', hintKey: 'tokens.pathFirst' },
+  { token: '{path:last}', hintKey: 'tokens.pathLast' },
+  { token: '{path:full}', hintKey: 'tokens.pathFull' },
   { token: '{category}', hintKey: 'tokens.category' },
   { token: '{count}', hintKey: 'tokens.count' },
   { token: '{sep}', hintKey: 'tokens.sep' },
@@ -32,10 +34,11 @@ const TEMPLATE_FIELDS: Array<{
     labelKey: 'naming.subdirectoryLabel',
     descriptionKey: 'naming.subdirectoryDescription',
     sample: {
-      domain: 'YouTube',
+      domain: 'Github',
       tld: 'com',
       subdomain: 'www',
-      pathSegment: 'Watch',
+      pathFirst: 'Acme',
+      pathLast: 'Pull',
       category: 'entertainment',
       count: 3,
     },
@@ -163,6 +166,9 @@ export function NamingTemplateEditor({
           const id = `naming-template-${field}`;
           const resolvedSample: GroupNameContext = {
             ...sample,
+            ...(field === 'subdirectory'
+              ? { pathFull: ['Acme', 'Web-app', 'Pull'].join(naming.separator) }
+              : {}),
             category: sample.category ? t(`categories.${sample.category}`) : '',
           };
           const preview = formatGroupName(naming[field], resolvedSample, naming.separator);

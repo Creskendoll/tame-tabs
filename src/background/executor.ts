@@ -12,7 +12,8 @@ import {
 } from '../shared/naming';
 import { findDomainOverrideRule, planGroups, planGroupsAsync } from '../shared/strategies';
 import {
-  resolveSubdirectoryPathSegments,
+  resolveSubdirectoryPaths,
+  type ResolvedSubdirectoryPaths,
   type SubdirectoryPathInput,
 } from '../shared/strategies/subdirectory';
 import type {
@@ -409,13 +410,13 @@ function recomputeManagedTitles(
     subdirectoryItems.push(parseSubdirectoryGroupKey(record.groupKey));
     subdirectoryRecordIndexes.push(index);
   });
-  const resolvedPathSegments = resolveSubdirectoryPathSegments(
-    subdirectoryItems,
-    settings.naming.separator,
-  );
-  const pathSegmentByRecordIndex = new Map<number, string>();
+  const resolvedPaths = resolveSubdirectoryPaths(subdirectoryItems, settings.naming.separator);
+  const pathsByRecordIndex = new Map<number, ResolvedSubdirectoryPaths>();
   subdirectoryRecordIndexes.forEach((recordIndex, pathIndex) => {
-    pathSegmentByRecordIndex.set(recordIndex, resolvedPathSegments[pathIndex] ?? '');
+    pathsByRecordIndex.set(
+      recordIndex,
+      resolvedPaths[pathIndex] ?? { pathFirst: '', pathLast: '', pathFull: '' },
+    );
   });
 
   const collidingByStrategy = new Map<string, Set<string>>();
@@ -472,6 +473,7 @@ function recomputeManagedTitles(
       template,
       subdomainCollidingByStrategy.get(record.strategy) ?? new Set<string>(),
     );
+    const paths = pathsByRecordIndex.get(index) ?? { pathFirst: '', pathLast: '', pathFull: '' };
     titles.set(
       record.groupId,
       formatGroupName(
@@ -480,8 +482,9 @@ function recomputeManagedTitles(
           domain,
           tld: parsed.publicSuffix,
           subdomain: parsed.subdomain,
-          pathSegment:
-            record.strategy === 'subdirectory' ? (pathSegmentByRecordIndex.get(index) ?? '') : '',
+          pathFirst: paths.pathFirst,
+          pathLast: paths.pathLast,
+          pathFull: paths.pathFull,
           category: '',
           count,
         },

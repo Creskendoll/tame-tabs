@@ -40,6 +40,44 @@ describe('tokenized naming formatter', () => {
     expect(result).toBe('docs • Example • Api • co.uk • Development • 3');
   });
 
+  it('formats {path:first}, {path:last}, and {path:full} independently', () => {
+    const context = {
+      domain: 'Github',
+      pathFirst: 'Acme',
+      pathLast: 'Pull',
+      pathFull: 'Acme • Web-app • Pull',
+    };
+    expect(formatGroupName('{domain}{sep}{path:first}', context, ' • ')).toBe('Github • Acme');
+    expect(formatGroupName('{domain}{sep}{path:last}', context, ' • ')).toBe('Github • Pull');
+    expect(formatGroupName('{domain}{sep}{path:full}', context, ' • ')).toBe(
+      'Github • Acme • Web-app • Pull',
+    );
+    expect(
+      formatGroupName(
+        '{subdomain}{sep}{domain}{sep}{path:first}{sep}{path:last}{sep}{path:full}',
+        { domain: 'Asd', pathFirst: '', pathLast: '', pathFull: '' },
+        ' • ',
+      ),
+    ).toBe('Asd');
+  });
+
+  it('keeps {pathSegment} as a legacy alias for {path:first}', () => {
+    expect(
+      formatGroupName(
+        '{domain}{sep}{pathSegment}',
+        { domain: 'Github', pathFirst: 'Acme', pathLast: 'Pull' },
+        ' • ',
+      ),
+    ).toBe('Github • Acme');
+    expect(
+      formatGroupName(
+        '{domain}{sep}{pathSegment}',
+        { domain: 'Github', pathSegment: 'Legacy' },
+        ' • ',
+      ),
+    ).toBe('Github • Legacy');
+  });
+
   it('formats custom templates with count and TLD', () => {
     expect(
       formatGroupName(
