@@ -41,14 +41,14 @@ Both Popup (`src/popup/index.html`) and Options (`src/options/index.html`) SHALL
 - **AND** `document.fonts` loads Comfortaa from local extension assets without making any request to `fonts.googleapis.com` or `fonts.gstatic.com`
 
 ### Requirement: Chrome MV3 manifest internationalization via `_locales`
-`public/manifest.json` SHALL declare `"default_locale": "en"` and use `__MSG_<key>__` placeholders for `description` (`__MSG_extDescription__`) and all three command descriptions (`__MSG_cmdGroupTabsNow__`, `__MSG_cmdToggleAutoGrouping__`, `__MSG_cmdDeduplicateTabsNow__`), keeping `"name"` and `"action.default_title"` fixed as `"Tame Tabs"`. `public/_locales/<locale>/messages.json` SHALL be provided for `en`, `de`, `fr`, `tr`, `it`, `es`, `pt_BR`, and `pt_PT`.
+`public/manifest.json` SHALL declare `"default_locale": "en"` and use `__MSG_<key>__` placeholders for `name` (`__MSG_extName__`), `description` (`__MSG_extDescription__`), and all three command descriptions (`__MSG_cmdGroupTabsNow__`, `__MSG_cmdToggleAutoGrouping__`, `__MSG_cmdDeduplicateTabsNow__`), keeping `"action.default_title"` fixed as `"Tame Tabs"`. `public/_locales/<locale>/messages.json` SHALL be provided for `en`, `de`, `fr`, `tr`, `it`, `es`, `pt_BR`, and `pt_PT`.
 
 #### Scenario: Manifest placeholders resolve cleanly across all 8 `_locales` catalogs
 - **WHEN** `public/manifest.json` and every `public/_locales/<locale>/messages.json` (`en`, `de`, `fr`, `tr`, `it`, `es`, `pt_BR`, `pt_PT`) are validated by Vitest
 - **THEN** `public/manifest.json` has `"default_locale": "en"` and declares no new permissions or `host_permissions`
 - **AND** every `__MSG_<key>__` placeholder appearing in `public/manifest.json` exists with a non-empty `message` string in all 8 `messages.json` files
-- **AND** all 8 `messages.json` files have identical key sets (`extDescription`, `cmdGroupTabsNow`, `cmdToggleAutoGrouping`, `cmdDeduplicateTabsNow`)
-- **AND** `extDescription.message.length <= 132` in every locale (Chrome Web Store summary limit)
+- **AND** all 8 `messages.json` files have identical key sets (`extName`, `extDescription`, `cmdGroupTabsNow`, `cmdToggleAutoGrouping`, `cmdDeduplicateTabsNow`)
+- **AND** `extName.message.length <= 75` and `extDescription.message.length <= 132` in every locale (Chrome Web Store limits)
 
 #### Scenario: Production build includes `_locales` in `dist/`
 - **WHEN** `pnpm run build:store` completes

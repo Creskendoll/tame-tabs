@@ -4,8 +4,8 @@ Internal checklist and store-listing copy for publishing Tame Tabs on the Chrome
 
 ## 1. Store Listing Copy
 
-- **Name:** `Tame Tabs` (kept fixed in `public/manifest.json` and not localized)
-- **Summary (≤ 132 chars):** Localized via `public/_locales/<locale>/messages.json` (`extDescription`). English: `Automatically or manually organize browser tabs into clean Chrome Tab Groups.`
+- **Name (≤ 75 chars, recommended ≤ 45):** Localized via `public/_locales/<locale>/messages.json` (`extName`). English: `Tame Tabs — Tame the chaos, keep your flow` (`action.default_title` stays `Tame Tabs`).
+- **Summary (≤ 132 chars):** Localized via `public/_locales/<locale>/messages.json` (`extDescription`). English: `Auto-group your tabs, prevent duplicates, and keep everything in order.`
 - **Category:** Productivity
 - **Primary language:** English (United States)
 - **Privacy Policy URL:** `https://github.com/Creskendoll/tame-tabs/blob/main/PRIVACY.md`
@@ -36,7 +36,7 @@ Each file is plain text matching the 6-section layout of the live English listin
 
 ### What `release.yml` automates vs. Developer Dashboard paste
 
-- **Automated by `release.yml` via `public/_locales/`:** The build copies `public/manifest.json` and all 8 `public/_locales/<locale>/messages.json` catalogs into `tame-tabs-vX.Y.Z.zip`. Uploading a release containing these files automatically syncs the supported languages, localized extension summaries (`extDescription`), and localized keyboard shortcut descriptions (`cmdGroupTabsNow`, `cmdToggleAutoGrouping`, `cmdDeduplicateTabsNow`) to the Chrome Web Store, and unlocks those languages in the Developer Dashboard's Store listing dropdown.
+- **Automated by `release.yml` via `public/_locales/`:** The build copies `public/manifest.json` and all 8 `public/_locales/<locale>/messages.json` catalogs into `tame-tabs-vX.Y.Z.zip`. Uploading a release containing these files automatically syncs the supported languages, localized extension names (`extName`), localized extension summaries (`extDescription`), and localized keyboard shortcut descriptions (`cmdGroupTabsNow`, `cmdToggleAutoGrouping`, `cmdDeduplicateTabsNow`) to the Chrome Web Store, and unlocks those languages in the Developer Dashboard's Store listing dropdown.
 - **Manual Developer Dashboard step:** Chrome Web Store API v2 has no endpoint to update Store Listing detailed descriptions (or other listing-text fields). After a release that unlocks a locale, open the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) → **Store listing**, select each language (`en`, `de`, `fr`, `tr`, `it`, `es`, `pt_BR`, `pt_PT`), paste the corresponding `docs/cws-listings/<locale>.txt` into the detailed description, and save/submit.
 
 ## 2. Privacy Practices & Permission Justifications

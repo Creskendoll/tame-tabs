@@ -1,6 +1,9 @@
 {
+  "extName": {
+    "message": "Tertip Tabs — Dağınık sekmelere tertip gelsin"
+  },
   "extDescription": {
-    "message": "Tarayıcı sekmelerini otomatik veya manuel olarak düzenli Chrome sekme gruplarına yerleştirin."
+    "message": "Sekmelerinizi otomatik gruplayın, kopyaları önleyin ve düzeni koruyun."
   },
   "cmdGroupTabsNow": {
     "message": "Etkin penceredeki sekmeleri şimdi grupla"

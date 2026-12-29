@@ -7,6 +7,7 @@ const EXPECTED_KEYS = [
   'cmdGroupTabsNow',
   'cmdToggleAutoGrouping',
   'extDescription',
+  'extName',
 ];
 const SECTION_EMOJIS = ['🗂️', '🧹', '🎛️', '⌨️', '🔒', '💻'];
 const REPO_URL = 'https://github.com/Creskendoll/tame-tabs';
@@ -41,9 +42,9 @@ function listing(locale: string): string {
 }
 
 describe('Chrome Web Store manifest localization', () => {
-  it('uses __MSG_ placeholders while keeping the brand name fixed', () => {
+  it('uses __MSG_ placeholders for localized name, summary, and commands', () => {
     expect(manifest.default_locale).toBe('en');
-    expect(manifest.name).toBe('Tame Tabs');
+    expect(manifest.name).toBe('__MSG_extName__');
     expect(manifest.action.default_title).toBe('Tame Tabs');
     expect(manifest.description).toBe('__MSG_extDescription__');
     expect(manifest.commands['group-tabs-now'].description).toBe('__MSG_cmdGroupTabsNow__');
@@ -75,6 +76,7 @@ describe('Chrome Web Store manifest localization', () => {
       for (const key of placeholders) {
         expect(messages[key], `${locale} is missing ${key}`).toBeDefined();
       }
+      expect(messages.extName.message.length).toBeLessThanOrEqual(75);
       expect(messages.extDescription.message.length).toBeLessThanOrEqual(132);
     }
   });

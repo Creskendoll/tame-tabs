@@ -1,6 +1,9 @@
 {
+  "extName": {
+    "message": "Tame Tabs — Tame the chaos, keep your flow"
+  },
   "extDescription": {
-    "message": "Automatically or manually organize browser tabs into clean Chrome Tab Groups."
+    "message": "Auto-group your tabs, prevent duplicates, and keep everything in order."
   },
   "cmdGroupTabsNow": {
     "message": "Group tabs in the current window now"

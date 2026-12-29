@@ -1,6 +1,9 @@
 {
+  "extName": {
+    "message": "Tieni Tabs — Addio caos tra le schede"
+  },
   "extDescription": {
-    "message": "Organizza automaticamente o manualmente le schede del browser in gruppi di schede Chrome ordinati."
+    "message": "Raggruppa le schede in automatico, evita i duplicati e tieni tutto in ordine."
   },
   "cmdGroupTabsNow": {
     "message": "Raggruppa ora le schede nella finestra attiva"

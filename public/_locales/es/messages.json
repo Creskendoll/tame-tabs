@@ -1,6 +1,9 @@
 {
+  "extName": {
+    "message": "Tira Tabs — Adiós al caos de pestañas"
+  },
   "extDescription": {
-    "message": "Organiza automática o manualmente las pestañas del navegador en grupos de pestañas de Chrome ordenados."
+    "message": "Agrupa tus pestañas automáticamente, evita duplicados y mantén todo en orden."
   },
   "cmdGroupTabsNow": {
     "message": "Agrupar ahora las pestañas de la ventana actual"

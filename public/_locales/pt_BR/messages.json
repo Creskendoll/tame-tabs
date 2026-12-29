@@ -1,6 +1,9 @@
 {
+  "extName": {
+    "message": "Turma Tabs — Chega de bagunça nas abas"
+  },
   "extDescription": {
-    "message": "Organize abas do navegador automaticamente ou manualmente em grupos de abas do Chrome organizados."
+    "message": "Agrupe suas abas automaticamente, evite duplicadas e mantenha tudo em ordem."
   },
   "cmdGroupTabsNow": {
     "message": "Agrupar abas da janela atual agora"

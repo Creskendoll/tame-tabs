@@ -1,6 +1,9 @@
 {
+  "extName": {
+    "message": "Trilho Tabs — Fim à confusão de separadores"
+  },
   "extDescription": {
-    "message": "Organize separadores do navegador automática ou manualmente em grupos de separadores Chrome organizados."
+    "message": "Agrupe os seus separadores automaticamente, evite duplicados e mantenha a ordem."
   },
   "cmdGroupTabsNow": {
     "message": "Agrupar separadores da janela atual agora"

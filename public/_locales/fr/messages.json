@@ -1,6 +1,9 @@
 {
+  "extName": {
+    "message": "Tri Tabs — Fini le bazar d'onglets"
+  },
   "extDescription": {
-    "message": "Organisez automatiquement ou manuellement vos onglets en groupes d’onglets Chrome clairs."
+    "message": "Regroupez vos onglets automatiquement, évitez les doublons et gardez l'ordre."
   },
   "cmdGroupTabsNow": {
     "message": "Regrouper maintenant les onglets de la fenêtre active"

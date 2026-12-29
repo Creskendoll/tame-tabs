@@ -1,6 +1,9 @@
 {
+  "extName": {
+    "message": "Tadellos Tabs — Schluss mit dem Tab-Chaos"
+  },
   "extDescription": {
-    "message": "Browser-Tabs automatisch oder manuell in übersichtlichen Chrome-Tab-Gruppen organisieren."
+    "message": "Gruppiere deine Tabs automatisch, vermeide Duplikate und halte Ordnung."
   },
   "cmdGroupTabsNow": {
     "message": "Tabs im aktuellen Fenster jetzt gruppieren"
