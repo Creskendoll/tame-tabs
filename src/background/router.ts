@@ -72,12 +72,17 @@ async function getManagedRecord(groupId: number): Promise<ManagedGroupRecord | u
   return records[key];
 }
 
-function groupNotManaged(groupId: number): BackgroundResponse {
+async function findLiveGroup(groupId: number): Promise<chrome.tabGroups.TabGroup | undefined> {
+  const liveGroups = await chrome.tabGroups.query({});
+  return liveGroups.find((group) => group.id === groupId);
+}
+
+function groupNotFound(groupId: number): BackgroundResponse {
   return {
     ok: false,
     error: {
-      code: 'GROUP_NOT_MANAGED',
-      message: `Group ${groupId} is not managed by Tame Tabs.`,
+      code: 'GROUP_NOT_FOUND',
+      message: `Group ${groupId} not found.`,
     },
   };
 }
@@ -219,18 +224,33 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
       }
       case 'RENAME_MANAGED_GROUP': {
         const record = await getManagedRecord(request.groupId);
-        if (!record) return groupNotManaged(request.groupId);
-        return withWindowLock(record.windowId, async () => {
-          const current = await getManagedRecord(request.groupId);
-          if (!current) return groupNotManaged(request.groupId);
-          let defaultTitle = current.defaultTitle;
-          if (defaultTitle === undefined) {
-            const liveGroups = await chrome.tabGroups.query({ windowId: current.windowId });
-            defaultTitle = liveGroups.find((group) => group.id === request.groupId)?.title ?? '';
-          }
+        if (record) {
+          return withWindowLock(record.windowId, async () => {
+            const current = await getManagedRecord(request.groupId);
+            if (!current) {
+              if (!(await findLiveGroup(request.groupId))) return groupNotFound(request.groupId);
+              const updated = await chrome.tabGroups.update(request.groupId, {
+                title: request.title,
+              });
+              return { ok: true, data: updated };
+            }
+            const liveGroup = await findLiveGroup(request.groupId);
+            if (!liveGroup) return groupNotFound(request.groupId);
+            let defaultTitle = current.defaultTitle;
+            if (defaultTitle === undefined) defaultTitle = liveGroup.title ?? '';
+            const updated = await chrome.tabGroups.update(request.groupId, {
+              title: request.title,
+            });
+            const customTitle = request.title !== defaultTitle;
+            await updateManagedGroup(request.groupId, { defaultTitle, customTitle });
+            return { ok: true, data: updated };
+          });
+        }
+        const live = await findLiveGroup(request.groupId);
+        if (!live) return groupNotFound(request.groupId);
+        return withWindowLock(live.windowId, async () => {
+          if (!(await findLiveGroup(request.groupId))) return groupNotFound(request.groupId);
           const updated = await chrome.tabGroups.update(request.groupId, { title: request.title });
-          const customTitle = request.title !== defaultTitle;
-          await updateManagedGroup(request.groupId, { defaultTitle, customTitle });
           return { ok: true, data: updated };
         });
       }
@@ -242,12 +262,29 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           };
         }
         const record = await getManagedRecord(request.groupId);
-        if (!record) return groupNotManaged(request.groupId);
-        return withWindowLock(record.windowId, async () => {
-          const current = await getManagedRecord(request.groupId);
-          if (!current) return groupNotManaged(request.groupId);
+        if (record) {
+          return withWindowLock(record.windowId, async () => {
+            const current = await getManagedRecord(request.groupId);
+            if (!current) {
+              if (!(await findLiveGroup(request.groupId))) return groupNotFound(request.groupId);
+              const updated = await chrome.tabGroups.update(request.groupId, {
+                color: request.color,
+              });
+              return { ok: true, data: updated };
+            }
+            if (!(await findLiveGroup(request.groupId))) return groupNotFound(request.groupId);
+            const updated = await chrome.tabGroups.update(request.groupId, {
+              color: request.color,
+            });
+            await updateManagedGroup(request.groupId, { customColor: true });
+            return { ok: true, data: updated };
+          });
+        }
+        const live = await findLiveGroup(request.groupId);
+        if (!live) return groupNotFound(request.groupId);
+        return withWindowLock(live.windowId, async () => {
+          if (!(await findLiveGroup(request.groupId))) return groupNotFound(request.groupId);
           const updated = await chrome.tabGroups.update(request.groupId, { color: request.color });
-          await updateManagedGroup(request.groupId, { customColor: true });
           return { ok: true, data: updated };
         });
       }
@@ -264,31 +301,46 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
         const groupId = tab.groupId ?? -1;
         if (groupId < 0) return { ok: true, data: null };
         const record = await getManagedRecord(groupId);
-        if (!record) return groupNotManaged(groupId);
         const settings = await getSettings();
-        const windowId = tab.windowId ?? record.windowId;
+        const windowId = tab.windowId ?? record?.windowId;
         return withWindowLock(windowId, async () => {
           await chrome.tabs.ungroup(request.tabId);
-          await dissolveSmallManagedGroups(windowId, settings.minTabsPerGroup, [groupId]);
+          if (record) {
+            await dissolveSmallManagedGroups(windowId, settings.minTabsPerGroup, [groupId]);
+          }
           return { ok: true, data: null };
         });
       }
       case 'DISSOLVE_MANAGED_GROUP': {
         const record = await getManagedRecord(request.groupId);
-        if (!record) return groupNotManaged(request.groupId);
-        return withWindowLock(record.windowId, async () => {
-          const current = await getManagedRecord(request.groupId);
-          if (!current) return groupNotManaged(request.groupId);
+        if (record) {
+          return withWindowLock(record.windowId, async () => {
+            if (!(await findLiveGroup(request.groupId))) return groupNotFound(request.groupId);
+            const current = await getManagedRecord(request.groupId);
+            const groupTabs = await chrome.tabs.query({ groupId: request.groupId });
+            const ids = groupTabs
+              .map((tab) => tab.id)
+              .filter((id): id is number => typeof id === 'number');
+            if (ids.length > 0) await chrome.tabs.ungroup(toTabIds(ids));
+            if (current) {
+              await removeManagedGroup(request.groupId);
+              const settings = await getSettings();
+              if (settings.enabled && shouldRefreshTitlesAfterRemoval(settings, current.strategy)) {
+                await refreshWindowManagedTitlesLocked(current.windowId, settings);
+              }
+            }
+            return { ok: true, data: null };
+          });
+        }
+        const live = await findLiveGroup(request.groupId);
+        if (!live) return groupNotFound(request.groupId);
+        return withWindowLock(live.windowId, async () => {
+          if (!(await findLiveGroup(request.groupId))) return groupNotFound(request.groupId);
           const groupTabs = await chrome.tabs.query({ groupId: request.groupId });
           const ids = groupTabs
             .map((tab) => tab.id)
             .filter((id): id is number => typeof id === 'number');
           if (ids.length > 0) await chrome.tabs.ungroup(toTabIds(ids));
-          await removeManagedGroup(request.groupId);
-          const settings = await getSettings();
-          if (settings.enabled && shouldRefreshTitlesAfterRemoval(settings, current.strategy)) {
-            await refreshWindowManagedTitlesLocked(current.windowId, settings);
-          }
           return { ok: true, data: null };
         });
       }

@@ -118,6 +118,7 @@ afterEach(() => {
   reactHooks.slots = [];
   reactHooks.index = 0;
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 interface TestProps {
@@ -183,7 +184,7 @@ describe('GroupedTabsSection color indicators and badges', () => {
     expect(titleIndex).toBeGreaterThan(pickerIndex);
   });
 
-  it('renders one static left color dot and a User group badge for user-created groups', () => {
+  it('renders interactive controls and a User group badge for editable user-created groups', () => {
     const snapshot: WindowGroupSnapshot = {
       windowId: 1,
       groups: [
@@ -193,7 +194,15 @@ describe('GroupedTabsSection color indicators and badges', () => {
           color: 'grey',
           collapsed: false,
           managedByTameTabs: false,
-          tabs: [],
+          tabs: [
+            {
+              tabId: 10,
+              title: 'Manual tab',
+              url: 'https://example.org/a',
+              active: false,
+              pinned: false,
+            },
+          ],
         },
       ],
       ungroupedEligibleCount: 0,
@@ -203,9 +212,14 @@ describe('GroupedTabsSection color indicators and badges', () => {
       createElement(GroupedTabsSection, { initialSnapshot: snapshot }),
     );
 
-    expect(html.match(/h-3 w-3 rounded-full/g)).toHaveLength(1);
-    expect(html).not.toContain('aria-expanded="false"');
+    expect(html.match(/aria-expanded="false"/g)).toHaveLength(1);
+    expect(html).not.toContain('h-3 w-3 rounded-full');
+    expect(html).toContain('aria-label="Group title"');
+    expect(html).toContain('value="Manual"');
+    expect(html).toContain('>Dissolve group<');
+    expect(html).toContain('>Ungroup<');
     expect(html).toContain('User group');
+    expect(html).not.toContain('>Reset<');
     expect(html).not.toContain('>Tame Tabs<');
     expect(html).not.toContain('badge-primary');
   });
@@ -320,6 +334,57 @@ describe('GroupedTabsSection refresh filtering, sequencing, and rename flushing'
     expect(shouldRefreshForTabUpdate({ status: 'complete' })).toBe(true);
     expect(shouldRefreshForTabUpdate({ pinned: false })).toBe(true);
     expect(shouldRefreshForTabUpdate({ groupId: -1 })).toBe(true);
+  });
+
+  it('debounces event-driven snapshot refreshes by 150ms', async () => {
+    vi.useFakeTimers();
+    mockSendBackgroundRequest = vi.fn<(request: unknown) => Promise<unknown>>(async (request) => {
+      if ((request as { type: string }).type === 'GET_WINDOW_SNAPSHOT') {
+        return { ok: true, data: makeSnapshot('Old') };
+      }
+      return { ok: true, data: null };
+    });
+    const tabsUpdatedListeners: Array<
+      (tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo) => void
+    > = [];
+    const noop = () => undefined;
+    vi.stubGlobal('chrome', {
+      tabs: {
+        onUpdated: {
+          addListener: (listener: (tabId: number, info: chrome.tabs.OnUpdatedInfo) => void) =>
+            tabsUpdatedListeners.push(listener),
+          removeListener: noop,
+        },
+        onRemoved: { addListener: noop, removeListener: noop },
+      },
+      tabGroups: {
+        onUpdated: { addListener: noop, removeListener: noop },
+        onRemoved: { addListener: noop, removeListener: noop },
+        onCreated: { addListener: noop, removeListener: noop },
+      },
+    });
+    reactHooks.active = true;
+    const render = () => {
+      reactHooks.index = 0;
+      return GroupedTabsSection({
+        initialSnapshot: makeSnapshot('Old'),
+      }) as unknown as TestElement;
+    };
+
+    render();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockSendBackgroundRequest).toHaveBeenCalledTimes(1);
+
+    const listener = tabsUpdatedListeners[0]!;
+    listener(1, { status: 'loading' });
+    listener(1, { title: 'Changed' });
+    listener(1, { title: 'Changed again' });
+    expect(mockSendBackgroundRequest).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(149);
+    expect(mockSendBackgroundRequest).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(mockSendBackgroundRequest).toHaveBeenCalledTimes(2);
   });
 
   it('discards stale GET_WINDOW_SNAPSHOT responses', async () => {
