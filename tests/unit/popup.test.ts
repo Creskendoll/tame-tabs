@@ -1,16 +1,27 @@
-import { createElement, type ReactElement } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PopupApp from '../../src/popup/App';
+import PopupGroupsList from '../../src/popup/PopupGroupsList';
+import type { BackgroundRequest, WindowGroupSnapshot } from '../../src/shared/messages';
 import { DEFAULT_SETTINGS } from '../../src/shared/types';
+import { ColorPicker } from '../../src/ui/ColorPicker';
 import { SettingsProvider, type UseSettingsResult } from '../../src/ui/useSettings';
 
 const mockSettings = vi.hoisted(() => ({
   current: null as unknown as UseSettingsResult,
 }));
 
+const mockWindowGroups = vi.hoisted(() => ({
+  snapshot: null as WindowGroupSnapshot | null,
+  error: null as string | null,
+  refresh: vi.fn<() => Promise<void>>(async () => undefined),
+  runAction: vi.fn<(request: BackgroundRequest) => Promise<boolean>>(async () => true),
+}));
+
 const reactState = vi.hoisted(() => ({
   feedbackOverride: null as { kind: 'success' | 'info'; message: string } | null,
+  feedbackOverrideConsumed: false,
   useRealSettings: false,
 }));
 
@@ -49,11 +60,22 @@ vi.mock('react', async (importOriginal) => {
         };
         return [slot.value, setValue];
       }
-      if (initial === null && reactState.feedbackOverride) {
+      if (initial === null && reactState.feedbackOverride && !reactState.feedbackOverrideConsumed) {
+        reactState.feedbackOverrideConsumed = true;
         return [reactState.feedbackOverride, () => undefined];
       }
       return actual.useState(initial as never);
     }) as unknown as typeof actual.useState,
+    useRef: ((initial: unknown) => {
+      if (!hookHarness.active) return actual.useRef(initial as never);
+      const index = hookHarness.index++;
+      let slot = hookHarness.slots[index];
+      if (!slot) {
+        slot = { value: { current: initial } };
+        hookHarness.slots[index] = slot;
+      }
+      return slot.value as never;
+    }) as unknown as typeof actual.useRef,
     useEffect: ((effect: () => void | (() => void), deps?: unknown[]) => {
       if (!hookHarness.active) return actual.useEffect(effect, deps as never);
       const index = hookHarness.index++;
@@ -95,7 +117,23 @@ vi.mock('../../src/ui/useSettings', async (importOriginal) => {
   };
 });
 
+vi.mock('../../src/ui/useWindowGroups', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/ui/useWindowGroups')>();
+  return {
+    ...actual,
+    useWindowGroups: () => ({
+      snapshot: mockWindowGroups.snapshot,
+      loading: false,
+      error: mockWindowGroups.error,
+      setError: vi.fn<(message: string | null) => void>(),
+      refresh: mockWindowGroups.refresh,
+      runAction: mockWindowGroups.runAction,
+    }),
+  };
+});
+
 function renderPopup() {
+  reactState.feedbackOverrideConsumed = false;
   return renderToStaticMarkup(createElement(PopupApp));
 }
 
@@ -106,12 +144,20 @@ describe('CP2 popup UI', () => {
     hookHarness.index = 0;
     hookHarness.contextValue = null;
     reactState.useRealSettings = false;
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
   beforeEach(() => {
     reactState.feedbackOverride = null;
+    reactState.feedbackOverrideConsumed = false;
     reactState.useRealSettings = false;
+    mockWindowGroups.snapshot = null;
+    mockWindowGroups.error = null;
+    mockWindowGroups.refresh = vi.fn<() => Promise<void>>(async () => undefined);
+    mockWindowGroups.runAction = vi.fn<(request: BackgroundRequest) => Promise<boolean>>(
+      async () => true,
+    );
     mockSettings.current = {
       settings: DEFAULT_SETTINGS,
       loading: false,
@@ -339,5 +385,442 @@ describe('CP2 popup UI', () => {
     expect(html).not.toContain('Auto-Grouping');
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(addListener).toHaveBeenCalledTimes(1);
+  });
+});
+
+interface TestProps {
+  'aria-label'?: string;
+  'aria-expanded'?: boolean;
+  ariaLabel?: string;
+  className?: string;
+  value?: string;
+  title?: string;
+  children?: ReactNode;
+  onClick?: (event?: unknown) => void;
+  onChange?: (event: { target: { value?: string } }) => void;
+  onBlur?: () => void;
+  onKeyDown?: (event: { key: string; preventDefault: () => void }) => void;
+}
+
+type TestElement = ReactElement<TestProps>;
+
+function collectElements(
+  node: ReactNode,
+  predicate: (element: TestElement) => boolean,
+  found: TestElement[] = [],
+): TestElement[] {
+  if (Array.isArray(node)) {
+    for (const child of node) collectElements(child, predicate, found);
+    return found;
+  }
+  if (!isValidElement(node)) return found;
+  const element = node as TestElement;
+  if (predicate(element)) found.push(element);
+  collectElements(element.props.children, predicate, found);
+  return found;
+}
+
+function findElement(
+  node: ReactNode,
+  predicate: (element: TestElement) => boolean,
+): TestElement | null {
+  return collectElements(node, predicate)[0] ?? null;
+}
+
+function makeGroupSnapshot(): WindowGroupSnapshot {
+  return {
+    windowId: 1,
+    groups: [
+      {
+        groupId: 10,
+        title: 'GitHub • Issues',
+        color: 'blue',
+        collapsed: false,
+        managedByTameTabs: true,
+        groupKey: 'subdir:github.com/org/repo',
+        tabs: [
+          {
+            tabId: 101,
+            title: 'Pull Requests',
+            url: 'https://github.com/org/repo/pulls',
+            active: false,
+            pinned: false,
+          },
+          {
+            tabId: 102,
+            title: 'Issues',
+            url: 'https://github.com/org/repo/issues',
+            active: false,
+            pinned: false,
+          },
+          {
+            tabId: 103,
+            title: '',
+            url: 'https://github.com/org/repo/actions',
+            active: false,
+            pinned: false,
+          },
+        ],
+      },
+      {
+        groupId: 11,
+        title: 'Trip',
+        color: 'green',
+        collapsed: false,
+        managedByTameTabs: false,
+        tabs: [
+          {
+            tabId: 201,
+            title: 'Hotels',
+            url: 'https://example.com/hotels',
+            active: false,
+            pinned: false,
+          },
+          {
+            tabId: 202,
+            title: '',
+            url: 'https://example.com/maps',
+            active: false,
+            pinned: false,
+          },
+        ],
+      },
+    ],
+    ungroupedEligibleCount: 0,
+  };
+}
+
+function renderGroups(snapshot: WindowGroupSnapshot) {
+  hookHarness.active = true;
+  return () => {
+    hookHarness.index = 0;
+    return PopupGroupsList({
+      snapshot,
+      runAction: mockWindowGroups.runAction,
+    }) as unknown as TestElement;
+  };
+}
+
+describe('popup tab group management', () => {
+  it('omits the groups section when the current window has no tab groups', () => {
+    mockWindowGroups.snapshot = { windowId: 1, groups: [], ungroupedEligibleCount: 3 };
+    const html = renderPopup();
+    expect(html).toContain('w-[340px]');
+    expect(html).not.toContain('Tab groups');
+    expect(html).not.toContain('collapse');
+    expect(html).not.toContain('Untitled group');
+  });
+
+  it('renders collapsed groups without subdir keys, badges, or duplicate visible URLs', () => {
+    mockWindowGroups.snapshot = makeGroupSnapshot();
+    const html = renderPopup();
+    expect(html).toContain('Tab groups');
+    expect(html).toContain('max-h-72 overflow-y-auto space-y-2');
+    expect(html.match(/collapse-close/g)).toHaveLength(2);
+    expect(html).not.toContain('collapse-open');
+    expect(html).toContain('GitHub • Issues');
+    expect(html).toContain('Trip');
+    expect(html).toContain('>3</span>');
+    expect(html).toContain('>2</span>');
+    const groupsHtml = html.slice(html.indexOf('<section'));
+    expect(groupsHtml).not.toContain('subdir:');
+    expect(groupsHtml).not.toContain('User group');
+    expect(groupsHtml).not.toContain('Tame Tabs');
+    expect(html).toContain('aria-label="Group color for GitHub • Issues"');
+    expect(html).toContain('aria-label="Group color for Trip"');
+    expect(html).toContain('aria-label="Rename group GitHub • Issues"');
+    expect(html).toContain('aria-label="Rename group Trip"');
+    expect(html).toContain('aria-label="Dissolve group GitHub • Issues"');
+    expect(html).toContain('aria-label="Dissolve group Trip"');
+    expect(html).toContain('aria-label="Show tabs in GitHub • Issues"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('title="https://github.com/org/repo/pulls"');
+    expect(html).not.toContain('>https://github.com/org/repo/pulls<');
+    expect(html).toContain('Pull Requests');
+    expect(html).toContain('>https://github.com/org/repo/actions<');
+    expect(html).not.toContain('ml-2 text-xs opacity-50');
+  });
+
+  it('keeps a single-open accordion that toggles closed on second click', () => {
+    const snapshot = makeGroupSnapshot();
+    const render = renderGroups(snapshot);
+    let tree = render();
+    const button = (label: string) =>
+      findElement(
+        tree,
+        (element) => element.type === 'button' && element.props['aria-label'] === label,
+      );
+    const collapseClasses = () =>
+      collectElements(tree, (element) => typeof element.props.className === 'string').filter(
+        (element) => element.props.className!.includes('collapse border'),
+      );
+
+    expect(button('Show tabs in GitHub • Issues')).not.toBeNull();
+    expect(button('Show tabs in Trip')).not.toBeNull();
+    expect(
+      collapseClasses().every((element) => element.props.className!.includes('collapse-close')),
+    ).toBe(true);
+
+    button('Show tabs in GitHub • Issues')?.props.onClick?.({});
+    tree = render();
+    expect(button('Hide tabs in GitHub • Issues')?.props['aria-expanded']).toBe(true);
+    expect(button('Show tabs in Trip')?.props['aria-expanded']).toBe(false);
+    expect(
+      collapseClasses().filter((element) => element.props.className!.includes('collapse-open')),
+    ).toHaveLength(1);
+
+    button('Show tabs in Trip')?.props.onClick?.({});
+    tree = render();
+    expect(button('Hide tabs in Trip')?.props['aria-expanded']).toBe(true);
+    expect(button('Show tabs in GitHub • Issues')?.props['aria-expanded']).toBe(false);
+    expect(button('Hide tabs in GitHub • Issues')).toBeNull();
+
+    button('Hide tabs in Trip')?.props.onClick?.({});
+    tree = render();
+    expect(button('Show tabs in Trip')).not.toBeNull();
+    expect(button('Hide tabs in Trip')).toBeNull();
+    expect(
+      collapseClasses().filter((element) => element.props.className!.includes('collapse-open')),
+    ).toHaveLength(0);
+  });
+
+  it('commits inline rename on Enter and blur, skipping unchanged titles', async () => {
+    const snapshot = makeGroupSnapshot();
+    const render = renderGroups(snapshot);
+    let tree = render();
+    const editButton = () =>
+      findElement(
+        tree,
+        (element) =>
+          element.type === 'button' &&
+          element.props['aria-label'] === 'Rename group GitHub • Issues',
+      );
+    const titleInput = () =>
+      findElement(
+        tree,
+        (element) => element.type === 'input' && element.props['aria-label'] === 'Group title',
+      );
+
+    editButton()?.props.onClick?.({});
+    tree = render();
+    expect(titleInput()?.props.value).toBe('GitHub • Issues');
+
+    titleInput()?.props.onChange?.({ target: { value: ' Work ' } });
+    tree = render();
+    expect(titleInput()?.props.value).toBe(' Work ');
+    const preventDefault = vi.fn<() => void>();
+    titleInput()?.props.onKeyDown?.({ key: 'Enter', preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
+    expect(mockWindowGroups.runAction).toHaveBeenCalledWith({
+      type: 'RENAME_MANAGED_GROUP',
+      groupId: 10,
+      title: 'Work',
+    });
+    tree = render();
+    expect(titleInput()).toBeNull();
+
+    mockWindowGroups.runAction.mockClear();
+    editButton()?.props.onClick?.({});
+    tree = render();
+    titleInput()?.props.onChange?.({ target: { value: 'Blurred' } });
+    tree = render();
+    titleInput()?.props.onBlur?.();
+    expect(mockWindowGroups.runAction).toHaveBeenCalledWith({
+      type: 'RENAME_MANAGED_GROUP',
+      groupId: 10,
+      title: 'Blurred',
+    });
+
+    mockWindowGroups.runAction.mockClear();
+    tree = render();
+    editButton()?.props.onClick?.({});
+    tree = render();
+    titleInput()?.props.onBlur?.();
+    expect(mockWindowGroups.runAction).not.toHaveBeenCalled();
+  });
+
+  it('reverts inline rename on Escape and blank input', () => {
+    const snapshot = makeGroupSnapshot();
+    const render = renderGroups(snapshot);
+    let tree = render();
+    const editButton = () =>
+      findElement(
+        tree,
+        (element) =>
+          element.type === 'button' &&
+          element.props['aria-label'] === 'Rename group GitHub • Issues',
+      );
+    const titleInput = () =>
+      findElement(
+        tree,
+        (element) => element.type === 'input' && element.props['aria-label'] === 'Group title',
+      );
+
+    editButton()?.props.onClick?.({});
+    tree = render();
+    titleInput()?.props.onChange?.({ target: { value: 'Temp' } });
+    tree = render();
+    const preventDefault = vi.fn<() => void>();
+    titleInput()?.props.onKeyDown?.({ key: 'Escape', preventDefault });
+    expect(preventDefault).toHaveBeenCalled();
+    tree = render();
+    expect(titleInput()).toBeNull();
+    expect(mockWindowGroups.runAction).not.toHaveBeenCalled();
+
+    editButton()?.props.onClick?.({});
+    tree = render();
+    titleInput()?.props.onChange?.({ target: { value: '   ' } });
+    tree = render();
+    titleInput()?.props.onBlur?.();
+    tree = render();
+    expect(titleInput()).toBeNull();
+    expect(mockWindowGroups.runAction).not.toHaveBeenCalled();
+    expect(tree.props.children).toBeTruthy();
+  });
+
+  it('shows Reset only for managed groups with a dirty title and restores defaultTitle', () => {
+    const snapshot: WindowGroupSnapshot = {
+      windowId: 1,
+      groups: [
+        {
+          ...makeGroupSnapshot().groups[0]!,
+          title: 'Custom',
+          defaultTitle: 'GitHub',
+          tabs: [],
+        },
+        {
+          ...makeGroupSnapshot().groups[1]!,
+          title: 'Trip',
+          defaultTitle: undefined,
+          tabs: [],
+        },
+      ],
+      ungroupedEligibleCount: 0,
+    };
+    const render = renderGroups(snapshot);
+    const tree = render();
+    const resetButtons = collectElements(tree, (element) => {
+      const label = element.props['aria-label'];
+      return (
+        element.type === 'button' && typeof label === 'string' && label.startsWith('Reset title to')
+      );
+    });
+    expect(resetButtons).toHaveLength(1);
+    expect(resetButtons[0]?.props['aria-label']).toBe('Reset title to GitHub');
+    resetButtons[0]?.props.onClick?.({});
+    expect(mockWindowGroups.runAction).toHaveBeenCalledWith({
+      type: 'RENAME_MANAGED_GROUP',
+      groupId: 10,
+      title: 'GitHub',
+    });
+  });
+
+  it('recolors and dissolves user-created groups from the popup', () => {
+    const snapshot = makeGroupSnapshot();
+    const render = renderGroups(snapshot);
+    const tree = render();
+    const colorPicker = findElement(
+      tree,
+      (element) =>
+        element.type === ColorPicker && element.props.ariaLabel === 'Group color for Trip',
+    ) as unknown as ReactElement<{ onChange: (color: string) => void }> | null;
+    colorPicker?.props.onChange('pink');
+    expect(mockWindowGroups.runAction).toHaveBeenCalledWith({
+      type: 'RECOLOR_MANAGED_GROUP',
+      groupId: 11,
+      color: 'pink',
+    });
+    const dissolve = findElement(
+      tree,
+      (element) =>
+        element.type === 'button' && element.props['aria-label'] === 'Dissolve group Trip',
+    );
+    dissolve?.props.onClick?.({});
+    expect(mockWindowGroups.runAction).toHaveBeenCalledWith({
+      type: 'DISSOLVE_MANAGED_GROUP',
+      groupId: 11,
+    });
+  });
+
+  it('focuses tabs and ungroups them from an expanded group', () => {
+    const snapshot = makeGroupSnapshot();
+    const render = renderGroups(snapshot);
+    let tree = render();
+    findElement(
+      tree,
+      (element) =>
+        element.type === 'button' && element.props['aria-label'] === 'Show tabs in GitHub • Issues',
+    )?.props.onClick?.({});
+    tree = render();
+
+    const focusButton = findElement(
+      tree,
+      (element) =>
+        element.type === 'button' && element.props.title === 'https://github.com/org/repo/pulls',
+    );
+    expect(focusButton?.props.children).toBe('Pull Requests');
+    focusButton?.props.onClick?.({});
+    expect(mockWindowGroups.runAction).toHaveBeenCalledWith({
+      type: 'FOCUS_TAB',
+      tabId: 101,
+      windowId: 1,
+    });
+
+    const ungroupButton = findElement(
+      tree,
+      (element) =>
+        element.type === 'button' && element.props['aria-label'] === 'Ungroup Pull Requests',
+    );
+    ungroupButton?.props.onClick?.({});
+    expect(mockWindowGroups.runAction).toHaveBeenCalledWith({
+      type: 'UNGROUP_TAB',
+      tabId: 101,
+    });
+
+    const fallbackButton = findElement(
+      tree,
+      (element) =>
+        element.type === 'button' && element.props.title === 'https://github.com/org/repo/actions',
+    );
+    expect(fallbackButton?.props.children).toBe('https://github.com/org/repo/actions');
+  });
+
+  it('refreshes the snapshot after Group Tabs Now succeeds', async () => {
+    vi.useFakeTimers();
+    const sendMessage = vi.fn<(request: { type: string }) => Promise<unknown>>(async (request) => {
+      if (request.type === 'GROUP_NOW') {
+        return { ok: true, data: { windowId: 1, groupCount: 1, groupedTabCount: 2 } };
+      }
+      return { ok: true, data: null };
+    });
+    vi.stubGlobal('chrome', { runtime: { sendMessage } });
+    hookHarness.active = true;
+    const render = () => {
+      hookHarness.index = 0;
+      return PopupApp() as unknown as TestElement;
+    };
+    let tree = render();
+    const groupNow = findElement(
+      tree,
+      (element) => element.type === 'button' && element.props.children === 'Group Tabs Now',
+    );
+    groupNow?.props.onClick?.({});
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'GROUP_NOW' });
+    expect(mockWindowGroups.refresh).toHaveBeenCalledTimes(1);
+    tree = render();
+    const status = findElement(
+      tree,
+      (element) => element.props.children === 'Grouped 2 tabs into 1 groups.',
+    );
+    expect(status).not.toBeNull();
+  });
+
+  it('surfaces group action errors in the popup alert', () => {
+    mockWindowGroups.error = 'Group 11 not found.';
+    const html = renderPopup();
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('Group 11 not found.');
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CHROME_GROUP_COLORS, type ChromeGroupColor } from '../shared/types';
 import { useI18n } from './useI18n';
 
@@ -14,25 +14,39 @@ export const CHROME_COLOR_HEX: Record<ChromeGroupColor, string> = {
   orange: '#fa903e',
 };
 
+const PALETTE_WIDTH = 106;
+const PALETTE_HEIGHT = 106;
+const VIEWPORT_EDGE = 8;
+const TRIGGER_GAP = 4;
+
 interface ColorPickerProps {
   value: ChromeGroupColor;
   onChange: (color: ChromeGroupColor) => void;
   ariaLabel?: string;
   showLabel?: boolean;
+  compact?: boolean;
 }
 
 interface ColorPickerPaletteProps {
   value: ChromeGroupColor;
   onChange: (color: ChromeGroupColor) => void;
+  className?: string;
+  style?: CSSProperties;
 }
 
-export function ColorPickerPalette({ value, onChange }: ColorPickerPaletteProps) {
+export function ColorPickerPalette({
+  value,
+  onChange,
+  className = 'absolute top-full left-0 z-20 mt-1',
+  style,
+}: ColorPickerPaletteProps) {
   const { t } = useI18n();
   return (
     <div
       role="group"
       aria-label={t('color.choose')}
-      className="absolute top-full left-0 z-20 mt-1 grid w-max grid-cols-3 gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+      style={style}
+      className={`${className ? `${className} ` : ''}grid w-max grid-cols-3 gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg`}
     >
       {CHROME_GROUP_COLORS.map((color) => (
         <button
@@ -54,14 +68,35 @@ export function ColorPickerPalette({ value, onChange }: ColorPickerPaletteProps)
   );
 }
 
-export function ColorPicker({ value, onChange, ariaLabel, showLabel = false }: ColorPickerProps) {
+function palettePosition(trigger: HTMLButtonElement | null): { top: number; left: number } | null {
+  if (!trigger || typeof window === 'undefined') return null;
+  const rect = trigger.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0 && rect.top === 0 && rect.left === 0) return null;
+  const flipAbove = rect.bottom + TRIGGER_GAP + PALETTE_HEIGHT > window.innerHeight;
+  const top = flipAbove
+    ? Math.max(VIEWPORT_EDGE, rect.top - TRIGGER_GAP - PALETTE_HEIGHT)
+    : rect.bottom + TRIGGER_GAP;
+  const maxLeft = Math.max(VIEWPORT_EDGE, window.innerWidth - PALETTE_WIDTH - VIEWPORT_EDGE);
+  const left = Math.min(Math.max(VIEWPORT_EDGE, rect.left), maxLeft);
+  return { top, left };
+}
+
+export function ColorPicker({
+  value,
+  onChange,
+  ariaLabel,
+  showLabel = false,
+  compact = false,
+}: ColorPickerProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    setPosition(palettePosition(triggerRef.current));
     const onMouseDown = (event: MouseEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -70,11 +105,29 @@ export function ColorPicker({ value, onChange, ariaLabel, showLabel = false }: C
       setOpen(false);
       triggerRef.current?.focus();
     };
+    const close = () => setOpen(false);
+    const openedScrollX = window.scrollX;
+    const openedScrollY = window.scrollY;
+    const onScroll = (event: Event) => {
+      // Ignore stale document scroll events from the click that opened the palette.
+      if (
+        event.target === document &&
+        window.scrollX === openedScrollX &&
+        window.scrollY === openedScrollY
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
     document.addEventListener('mousedown', onMouseDown);
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', onMouseDown);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', close);
     };
   }, [open]);
 
@@ -83,7 +136,7 @@ export function ColorPicker({ value, onChange, ariaLabel, showLabel = false }: C
       <button
         ref={triggerRef}
         type="button"
-        className="btn btn-outline btn-sm gap-2"
+        className={compact ? 'btn btn-ghost btn-xs btn-square' : 'btn btn-outline btn-sm gap-2'}
         aria-label={ariaLabel ?? t('color.pickAria', { color: value })}
         aria-expanded={open}
         onClick={() => setOpen((previous) => !previous)}
@@ -93,10 +146,14 @@ export function ColorPicker({ value, onChange, ariaLabel, showLabel = false }: C
           style={{ backgroundColor: CHROME_COLOR_HEX[value] }}
           aria-hidden="true"
         />
-        {showLabel ? <span className="text-xs capitalize">{value}</span> : null}
-        <span aria-hidden="true" className="text-xs opacity-60">
-          ▾
-        </span>
+        {compact ? null : (
+          <>
+            {showLabel ? <span className="text-xs capitalize">{value}</span> : null}
+            <span aria-hidden="true" className="text-xs opacity-60">
+              ▾
+            </span>
+          </>
+        )}
       </button>
       {open ? (
         <ColorPickerPalette
@@ -105,6 +162,12 @@ export function ColorPicker({ value, onChange, ariaLabel, showLabel = false }: C
             onChange(color);
             setOpen(false);
           }}
+          className={position ? '' : 'absolute top-full left-0 z-20 mt-1'}
+          style={
+            position
+              ? { position: 'fixed', top: position.top, left: position.left, zIndex: 50 }
+              : undefined
+          }
         />
       ) : null}
     </div>
