@@ -47,6 +47,58 @@ Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Ta
 - **THEN** the popup waits for initial settings hydration before rendering live toggle inputs
 - **AND** the Auto-Duplicate Prevention toggle renders immediately in the ON state without a flip transition
 
+### Requirement: Extension Popup tab groups accordion
+When the current window has one or more Chrome tab groups, `src/popup/index.html` (~340px) SHALL render a scrollable, single-open accordion list of all groups below `"Group Tabs Now"` using no new Chrome permissions; when zero groups exist, it SHALL omit the section. Each group SHALL start collapsed with a compact color picker, title, tab count, edit button, managed-only dirty Reset button, and dissolve button, omitting `groupKey` (`subdir:...`), `"Tame Tabs"`, and `"User group"` badges.
+
+#### Scenario: Popup hides the groups section when the current window has no tab groups
+- **WHEN** `GET_WINDOW_SNAPSHOT` returns `{ windowId: 1, groups: [], ungroupedEligibleCount: 3 }` in `src/popup/index.html`
+- **THEN** the popup keeps its ~340px layout and renders no tab groups heading, empty-state placeholder, or accordion rows
+
+#### Scenario: Popup renders collapsed groups without subdir keys or User group badges
+- **WHEN** `GET_WINDOW_SNAPSHOT` returns a managed group (`groupId: 10`, `title: "GitHub • Issues"`, `groupKey: "subdir:github.com/org/repo"`, `managedByTameTabs: true`, 3 tabs) and a user-created group (`groupId: 11`, `title: "Trip"`, `managedByTameTabs: false`, 2 tabs)
+- **THEN** both groups render collapsed by default in a scrollable container within the ~340px popup (individual tab rows are hidden until expanded)
+- **AND** neither `"subdir:github.com/org/repo"`, `"Tame Tabs"`, nor `"User group"` is rendered in the popup
+- **AND** each group row displays its interactive color picker, title, tab count (`3` and `2`), edit button, and dissolve button
+
+#### Scenario: Expanding one accordion item collapses any other open item and toggles closed on second click
+- **WHEN** the user clicks the toggle for group `10`, then clicks the toggle for group `11`, and then clicks the toggle for group `11` again
+- **THEN** group `10` expands first, clicking group `11` expands group `11` while collapsing group `10`, and clicking group `11` again collapses group `11`
+
+#### Scenario: Grouping tabs from the popup refreshes the popup groups list immediately
+- **WHEN** the popup initially has zero groups and the user clicks `"Group Tabs Now"` which groups 2 tabs into 1 group
+- **THEN** the popup refreshes `GET_WINDOW_SNAPSHOT` and displays the newly created collapsed group immediately
+
+### Requirement: Extension Popup inline group rename, recolor, reset, and dissolve
+In the popup groups list, clicking edit SHALL open a focused inline title input (`Enter`/blur commits trimmed non-empty titles via `RENAME_MANAGED_GROUP`; `Escape` or blank input reverts). Picking a color SHALL send `RECOLOR_MANAGED_GROUP`, clicking Reset (managed groups where `defaultTitle` differs from current title) SHALL restore `defaultTitle`, and clicking Dissolve SHALL send `DISSOLVE_MANAGED_GROUP`. Failed actions SHALL surface errors in the popup alert.
+
+#### Scenario: Edit-on-click inline rename commits on Enter and reverts on Escape or blank input
+- **WHEN** the user clicks the edit button on group `10` (`title: "GitHub"`), types `" Work "`, and presses `Enter`
+- **THEN** the popup sends `RENAME_MANAGED_GROUP` with `{ groupId: 10, title: "Work" }` and exits edit mode
+- **AND** if the user instead opens edit mode, types `"Temp"`, and presses `Escape` (or clears the input to `"   "` and blurs), no `RENAME_MANAGED_GROUP` message is sent and the displayed title remains `"GitHub"`
+
+#### Scenario: Managed group with custom title shows Reset button while user-created group does not
+- **WHEN** managed group `10` has `title: "Custom"` and `defaultTitle: "GitHub"`, and user-created group `11` has `title: "Trip"` and `defaultTitle: undefined`
+- **THEN** group `10` renders a Reset title button that sends `RENAME_MANAGED_GROUP` with `{ groupId: 10, title: "GitHub" }`
+- **AND** group `11` renders no Reset title button
+
+#### Scenario: Recoloring or dissolving either a managed or user-created group succeeds from the popup
+- **WHEN** the user selects `'pink'` in the compact `ColorPicker` for user-created group `11` and later clicks its Dissolve button
+- **THEN** the popup sends `RECOLOR_MANAGED_GROUP` with `{ groupId: 11, color: 'pink' }` and then `DISSOLVE_MANAGED_GROUP` with `{ groupId: 11 }`
+- **AND** the popup refreshes the window snapshot after each action
+
+#### Scenario: Background error on a popup group action is surfaced to the user
+- **WHEN** `DISSOLVE_MANAGED_GROUP` returns `{ ok: false, error: { code: 'GROUP_NOT_FOUND', message: 'Group 11 not found.' } }`
+- **THEN** the popup renders the error message in its `role="alert"` error alert
+
+### Requirement: Extension Popup expanded group tab rows
+When a group accordion item is expanded in `src/popup/index.html`, it SHALL list the group's tabs displaying each tab's title only (omitting visible URL text, falling back to `tab.url` or localized `"Tab {id}"` when `tab.title` is empty, and exposing `tab.url` via the `title` tooltip). Clicking a tab SHALL send `FOCUS_TAB` with `{ tabId, windowId }`, and clicking a tab's Ungroup button SHALL send `UNGROUP_TAB` with `{ tabId }`.
+
+#### Scenario: Expanded group displays tab titles without URLs and supports focus and per-tab ungroup
+- **WHEN** the user expands group `10` containing tab `101` (`title: "Pull Requests"`, `url: "https://github.com/org/repo/pulls"`) and tab `102` (`title: ""`, `url: "https://github.com/org/repo/issues"`)
+- **THEN** tab `101` renders `"Pull Requests"` without visible `"https://github.com/org/repo/pulls"` text (exposing the URL in its `title` attribute), and tab `102` falls back to `"https://github.com/org/repo/issues"`
+- **AND** clicking tab `101` sends `FOCUS_TAB` with `{ tabId: 101, windowId: 1 }`
+- **AND** clicking tab `101`'s Ungroup button sends `UNGROUP_TAB` with `{ tabId: 101 }` and refreshes the snapshot
+
 ### Requirement: Options Page strategy, naming, and domain override sections
 `src/options/index.html` SHALL render a sticky header with logo, nav links, and centered icon strategy cards (no `"Options"` pill), scoped to the active strategy (`respectSubdomains` for `subdirectory`/`domain`; Categories by Domain for `category`). `StrategySection` SHALL show an active-overrides notice and toggle when `domainRules.length > 0`. `NamingTemplatesSection` SHALL expose `{path:first}`, `{path:last}`, and `{path:full}` pills with localized tooltips and live previews.
 
@@ -93,22 +145,23 @@ Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Ta
 - **THEN** the live preview updates immediately and existing Tame Tabs-managed Chrome tab group titles refresh immediately using the new template
 - **AND** open browser tabs are not moved, added, ungrouped, or dissolved, and user-created groups remain untouched
 
-### Requirement: Options Page Currently Grouped Tabs live view
-`GroupedTabsSection` SHALL render all Chrome tab groups in the target window with one color indicator on the left per group: managed groups SHALL place the interactive `ColorPicker` on the left (no duplicate dot, no `"Tame Tabs"` pill) with inline rename, dirty-only reset, ungroup, dissolve, and focus controls; user-created groups SHALL show one static left color dot, a `"User group"` badge, and remain read-only (focus only; background enforces `GROUP_NOT_MANAGED`).
+### Requirement: Options Page Currently Grouped Tabs interactive live view
+`GroupedTabsSection` SHALL render all Chrome tab groups in the target window with one interactive left-side `ColorPicker` per group (no duplicate dot, no `"Tame Tabs"` pill) and inline rename, dissolve, per-tab ungroup, and focus controls for both managed and user-created groups. Managed groups SHALL additionally show a dirty-only Reset title button when their title differs from `defaultTitle`, while user-created groups SHALL display a `"User group"` badge and no Reset button.
 
 #### Scenario: Managed group renders one left-side color picker and no Tame Tabs pill
 - **WHEN** `GroupedTabsSection` renders a Tame Tabs-managed group
 - **THEN** the interactive `ColorPicker` appears on the left side of the group header with no second color dot
 - **AND** no `"Tame Tabs"` pill badge is rendered
 
-#### Scenario: User-created group remains read-only with one left-side color dot
-- **WHEN** `GroupedTabsSection` renders a user-created group
-- **THEN** a single static color dot appears on the left alongside the `"User group"` badge
-- **AND** no rename, recolor, ungroup, or dissolve controls are rendered
+#### Scenario: User-created group renders User group badge alongside explicit edit, recolor, ungroup, and dissolve controls
+- **WHEN** `GroupedTabsSection` renders a user-created group (`managedByTameTabs: false`)
+- **THEN** it renders the interactive left-side `ColorPicker`, inline title input, `"User group"` badge, Dissolve group button, and per-tab Ungroup buttons
+- **AND** no Reset title button is rendered because user-created groups have no `defaultTitle`
 
-#### Scenario: Background rejects mutation on user-created group
-- **WHEN** `RENAME_MANAGED_GROUP`, `RECOLOR_MANAGED_GROUP`, or `DISSOLVE_MANAGED_GROUP` is called with a `groupId` not in `tt_managed_groups`
-- **THEN** the background router returns `{ ok: false, error: { code: 'GROUP_NOT_MANAGED', message: ... } }` and does not call Chrome tabGroups APIs
+#### Scenario: Background executes explicit UI mutations on user-created groups and rejects missing groups
+- **WHEN** `RENAME_MANAGED_GROUP`, `RECOLOR_MANAGED_GROUP`, or `DISSOLVE_MANAGED_GROUP` is called with a live user-created `groupId` not in `tt_managed_groups`
+- **THEN** the background router applies the requested Chrome tabGroups/tabs update and returns `{ ok: true, ... }` without adding the group to `tt_managed_groups`
+- **AND** when called with a `groupId` that does not exist in Chrome, the background router returns `{ ok: false, error: { code: 'GROUP_NOT_FOUND', message: ... } }`
 
 ### Requirement: Options Page Local AI and Preferences sections
 `src/options/index.html` SHALL show `LocalAiSection` (eligibility status, disabled-by-default toggle, download progress/cancel, searchable AI cache table with inline override, row delete, and Clear All) only when `strategy === 'category'`, and SHALL always show `PreferencesSection` (Theme selector, Language selector, live `chrome.commands` bindings, and button opening `chrome://extensions/shortcuts`).
@@ -164,11 +217,11 @@ Options editors (`minTabsPerGroup`, rule domains, custom category labels, naming
 - **THEN** the pending `UPDATE_SETTINGS` or `RENAME_MANAGED_GROUP` request is flushed immediately instead of being dropped
 
 ### Requirement: Debounced and ordered live snapshots in Currently Grouped Tabs
-`GroupedTabsSection` SHALL filter out irrelevant `tabs.onUpdated` changes (refreshing only on `url`, `title`, `status === 'complete'`, `pinned`, or `groupId`), debounce event-driven refreshes, and ignore out-of-order `GET_WINDOW_SNAPSHOT` responses using a monotonic request sequence guard.
+Both Options `GroupedTabsSection` and the Extension Popup tab groups view SHALL share a live window snapshot subscription that filters out irrelevant `tabs.onUpdated` changes (refreshing only on `url`, `title`, `status === 'complete'`, `pinned`, or `groupId`), debounces event-driven refreshes, and ignores out-of-order `GET_WINDOW_SNAPSHOT` responses using a monotonic request sequence guard.
 
 #### Scenario: Stale snapshot response does not overwrite newer action state
-- **WHEN** snapshot request #1 resolves after snapshot request #2 (triggered after dissolving a group)
-- **THEN** `GroupedTabsSection` discards response #1 and preserves the newer snapshot from request #2
+- **WHEN** snapshot request #1 resolves after snapshot request #2 (triggered after dissolving a group) in either Options or Popup
+- **THEN** the UI discards response #1 and preserves the newer snapshot from request #2
 
 ### Requirement: AGENTS.md UI styling and DaisyUI v5 compliance
 Popup, Options, and shared UI components SHALL use DaisyUI v5 components and semantic color utilities without dead DaisyUI v4 classes (`input-bordered`, `select-bordered`) or unnecessary Tailwind utilities, SHALL keep all padding and margin utilities on the `2 / 4 / 8 / 16 / 32 / 64` steps (no odd numbers), and SHALL reuse `CHROME_COLOR_HEX` rather than duplicating hex literals.
