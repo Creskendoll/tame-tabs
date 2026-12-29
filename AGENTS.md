@@ -22,6 +22,13 @@ Chrome Manifest V3 extension built with React + TypeScript, Tailwind CSS v4 + Da
 - **Specs & issues**: live under `.scratch/<feature-slug>/` (`spec.md`, `map.md`, and one file per ticket in `issues/<NN>-<slug>.md`).
 - **Domain docs**: read `GLOSSARY.md` and `docs/adr/` before exploring when they exist. Do not create them upfront—add them lazily when domain terms or architectural decisions are actually resolved.
 
+## UI & Styling
+
+- **Use DaisyUI first**: Use the `daisyui` skill when implementing or modifying UI components. Build custom components only as a last resort when DaisyUI does not provide the required component.
+- **Spacing scale**: Keep padding and margin values on the `2 / 4 / 8 / 16 / 32 / 64` Tailwind spacing steps (e.g., `p-2`, `p-4`, `m-8`)—odd numbers are not allowed.
+- **Colors:** Avoid custom colors and prefer using DaisyUI semantic color utility classes like: `primary` , `bg-secondary` , `base-100` etc.
+- **Keep Tailwind minimal**: Avoid piling on Tailwind classes—stick to DaisyUI defaults and omit redundant or unnecessary utilities. Use extra or custom Tailwind classes only when necessary, and prefer simple layouts over complex or deeply nested solutions.
+
 ## Coding Style: Ponytail (lazy senior dev mode)
 
 Source: [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)
