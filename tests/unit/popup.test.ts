@@ -20,7 +20,7 @@ const mockWindowGroups = vi.hoisted(() => ({
 }));
 
 const reactState = vi.hoisted(() => ({
-  feedbackOverride: null as { kind: 'success' | 'info'; message: string } | null,
+  feedbackOverride: null as { kind: 'info'; message: string } | null,
   feedbackOverrideConsumed: false,
   useRealSettings: false,
 }));
@@ -137,17 +137,17 @@ function renderPopup() {
   return renderToStaticMarkup(createElement(PopupApp));
 }
 
-describe('CP2 popup UI', () => {
-  afterEach(() => {
-    hookHarness.active = false;
-    hookHarness.slots = [];
-    hookHarness.index = 0;
-    hookHarness.contextValue = null;
-    reactState.useRealSettings = false;
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
+afterEach(() => {
+  hookHarness.active = false;
+  hookHarness.slots = [];
+  hookHarness.index = 0;
+  hookHarness.contextValue = null;
+  reactState.useRealSettings = false;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
+describe('CP2 popup UI', () => {
   beforeEach(() => {
     reactState.feedbackOverride = null;
     reactState.feedbackOverrideConsumed = false;
@@ -259,7 +259,10 @@ describe('CP2 popup UI', () => {
     expect(html.match(/>Site Category</g)).toHaveLength(1);
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(html.match(/aria-pressed="false"/g)).toHaveLength(2);
-    expect(html).toMatch(/btn btn-xs join-item/);
+    expect(html).toContain('class="join w-full"');
+    expect(html.match(/join-item btn /g)).toHaveLength(3);
+    expect(html).not.toContain('card-border');
+    expect(html).not.toContain('border-base-300');
     expect(html).not.toContain('cursor-pointer');
     expect(html).not.toContain('badge');
   });
@@ -277,16 +280,6 @@ describe('CP2 popup UI', () => {
     const groupNowIndex = html.indexOf('Group Tabs Now');
     expect(strategyIndex).toBeGreaterThanOrEqual(0);
     expect(groupNowIndex).toBeGreaterThan(strategyIndex);
-  });
-
-  it('renders success feedback after Group Tabs Now', () => {
-    reactState.feedbackOverride = { kind: 'success', message: 'Grouped 5 tabs into 2 groups.' };
-    const html = renderPopup();
-    const groupNowIndex = html.indexOf('Group Tabs Now');
-    const successIndex = html.indexOf('Grouped 5 tabs into 2 groups.');
-    expect(groupNowIndex).toBeGreaterThan(-1);
-    expect(successIndex).toBeGreaterThan(groupNowIndex);
-    expect(html).toContain('alert-success');
   });
 
   it('renders info feedback with alert-info when nothing was grouped', () => {
@@ -502,31 +495,55 @@ function renderGroups(snapshot: WindowGroupSnapshot) {
   };
 }
 
+function openGroups(render: () => TestElement) {
+  let tree = render();
+  const toggle = findElement(
+    tree,
+    (element) => element.type === 'button' && element.props['aria-expanded'] === false,
+  );
+  toggle?.props.onClick?.({});
+  tree = render();
+  return tree;
+}
+
 describe('popup tab group management', () => {
   it('omits the groups section when the current window has no tab groups', () => {
     mockWindowGroups.snapshot = { windowId: 1, groups: [], ungroupedEligibleCount: 3 };
     const html = renderPopup();
     expect(html).toContain('w-[340px]');
     expect(html).not.toContain('Tab groups');
-    expect(html).not.toContain('collapse');
+    expect(html).not.toContain('data-group-id');
     expect(html).not.toContain('Untitled group');
   });
 
-  it('renders collapsed groups without subdir keys, badges, or duplicate visible URLs', () => {
+  it('hides tab groups behind a collapsed disclosure by default', () => {
     mockWindowGroups.snapshot = makeGroupSnapshot();
     const html = renderPopup();
     expect(html).toContain('Tab groups');
-    expect(html).toContain('max-h-72 overflow-y-auto space-y-2');
-    expect(html.match(/collapse-close/g)).toHaveLength(2);
-    expect(html).not.toContain('collapse-open');
+    expect(html).toContain('rounded-field bg-base-200');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('>2</span>');
+    expect(html).not.toContain('GitHub • Issues');
+    expect(html).not.toContain('Trip');
+    expect(html).not.toContain('collapse');
+  });
+
+  it('renders groups cleanly inside the expanded disclosure with hover-revealed actions', () => {
+    const snapshot = makeGroupSnapshot();
+    const render = renderGroups(snapshot);
+    let tree = openGroups(render);
+    const html = renderToStaticMarkup(tree);
+    expect(html).toContain('Tab groups');
+    expect(html).toContain('max-h-72 overflow-y-auto divide-y divide-base-300/60 border-t');
     expect(html).toContain('GitHub • Issues');
     expect(html).toContain('Trip');
     expect(html).toContain('>3</span>');
     expect(html).toContain('>2</span>');
-    const groupsHtml = html.slice(html.indexOf('<section'));
-    expect(groupsHtml).not.toContain('subdir:');
-    expect(groupsHtml).not.toContain('User group');
-    expect(groupsHtml).not.toContain('Tame Tabs');
+    expect(html).not.toContain('subdir:');
+    expect(html).not.toContain('User group');
+    expect(html).toContain('group/row');
+    expect(html).toContain('group-hover/row:opacity-100');
+    expect(html).toContain('group-focus-within/row:opacity-100');
     expect(html).toContain('aria-label="Group color for GitHub • Issues"');
     expect(html).toContain('aria-label="Group color for Trip"');
     expect(html).toContain('aria-label="Rename group GitHub • Issues"');
@@ -534,61 +551,66 @@ describe('popup tab group management', () => {
     expect(html).toContain('aria-label="Dissolve group GitHub • Issues"');
     expect(html).toContain('aria-label="Dissolve group Trip"');
     expect(html).toContain('aria-label="Show tabs in GitHub • Issues"');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('title="https://github.com/org/repo/pulls"');
-    expect(html).not.toContain('>https://github.com/org/repo/pulls<');
-    expect(html).toContain('Pull Requests');
-    expect(html).toContain('>https://github.com/org/repo/actions<');
-    expect(html).not.toContain('ml-2 text-xs opacity-50');
+    // Tabs are hidden until a group is expanded.
+    expect(html).not.toContain('Pull Requests');
+
+    // Expand one group to verify hover-revealed tab ungroup and clean fallback titles.
+    findElement(
+      tree,
+      (element) =>
+        element.type === 'button' && element.props['aria-label'] === 'Show tabs in GitHub • Issues',
+    )?.props.onClick?.({});
+    tree = render();
+    const expandedHtml = renderToStaticMarkup(tree);
+    expect(expandedHtml).toContain('group/tab');
+    expect(expandedHtml).toContain('group-hover/tab:opacity-100');
+    expect(expandedHtml).toContain('group-focus-within/tab:opacity-100');
+    expect(expandedHtml).toContain('title="https://github.com/org/repo/pulls"');
+    expect(expandedHtml).not.toContain('>https://github.com/org/repo/pulls<');
+    expect(expandedHtml).toContain('Pull Requests');
+    expect(expandedHtml).toContain('>https://github.com/org/repo/actions<');
+    expect(expandedHtml).not.toContain('ml-2 text-xs opacity-50');
   });
 
   it('keeps a single-open accordion that toggles closed on second click', () => {
     const snapshot = makeGroupSnapshot();
     const render = renderGroups(snapshot);
-    let tree = render();
+    let tree = openGroups(render);
     const button = (label: string) =>
       findElement(
         tree,
         (element) => element.type === 'button' && element.props['aria-label'] === label,
       );
-    const collapseClasses = () =>
-      collectElements(tree, (element) => typeof element.props.className === 'string').filter(
-        (element) => element.props.className!.includes('collapse border'),
-      );
+    const tabLists = () => collectElements(tree, (element) => element.type === 'ul');
 
     expect(button('Show tabs in GitHub • Issues')).not.toBeNull();
     expect(button('Show tabs in Trip')).not.toBeNull();
-    expect(
-      collapseClasses().every((element) => element.props.className!.includes('collapse-close')),
-    ).toBe(true);
+    expect(tabLists()).toHaveLength(0);
 
     button('Show tabs in GitHub • Issues')?.props.onClick?.({});
     tree = render();
     expect(button('Hide tabs in GitHub • Issues')?.props['aria-expanded']).toBe(true);
     expect(button('Show tabs in Trip')?.props['aria-expanded']).toBe(false);
-    expect(
-      collapseClasses().filter((element) => element.props.className!.includes('collapse-open')),
-    ).toHaveLength(1);
+    expect(tabLists()).toHaveLength(1);
 
     button('Show tabs in Trip')?.props.onClick?.({});
     tree = render();
     expect(button('Hide tabs in Trip')?.props['aria-expanded']).toBe(true);
     expect(button('Show tabs in GitHub • Issues')?.props['aria-expanded']).toBe(false);
     expect(button('Hide tabs in GitHub • Issues')).toBeNull();
+    expect(tabLists()).toHaveLength(1);
 
     button('Hide tabs in Trip')?.props.onClick?.({});
     tree = render();
     expect(button('Show tabs in Trip')).not.toBeNull();
     expect(button('Hide tabs in Trip')).toBeNull();
-    expect(
-      collapseClasses().filter((element) => element.props.className!.includes('collapse-open')),
-    ).toHaveLength(0);
+    expect(tabLists()).toHaveLength(0);
   });
 
   it('commits inline rename on Enter and blur, skipping unchanged titles', async () => {
     const snapshot = makeGroupSnapshot();
     const render = renderGroups(snapshot);
-    let tree = render();
+    let tree = openGroups(render);
     const editButton = () =>
       findElement(
         tree,
@@ -643,7 +665,7 @@ describe('popup tab group management', () => {
   it('reverts inline rename on Escape and blank input', () => {
     const snapshot = makeGroupSnapshot();
     const render = renderGroups(snapshot);
-    let tree = render();
+    let tree = openGroups(render);
     const editButton = () =>
       findElement(
         tree,
@@ -699,7 +721,7 @@ describe('popup tab group management', () => {
       ungroupedEligibleCount: 0,
     };
     const render = renderGroups(snapshot);
-    const tree = render();
+    const tree = openGroups(render);
     const resetButtons = collectElements(tree, (element) => {
       const label = element.props['aria-label'];
       return (
@@ -719,7 +741,7 @@ describe('popup tab group management', () => {
   it('recolors and dissolves user-created groups from the popup', () => {
     const snapshot = makeGroupSnapshot();
     const render = renderGroups(snapshot);
-    const tree = render();
+    const tree = openGroups(render);
     const colorPicker = findElement(
       tree,
       (element) =>
@@ -746,7 +768,7 @@ describe('popup tab group management', () => {
   it('focuses tabs and ungroups them from an expanded group', () => {
     const snapshot = makeGroupSnapshot();
     const render = renderGroups(snapshot);
-    let tree = render();
+    let tree = openGroups(render);
     findElement(
       tree,
       (element) =>
@@ -772,6 +794,10 @@ describe('popup tab group management', () => {
       (element) =>
         element.type === 'button' && element.props['aria-label'] === 'Ungroup Pull Requests',
     );
+    expect(ungroupButton?.props.className).toContain('btn-square');
+    expect(ungroupButton?.props.title).toBe('Ungroup');
+    const ungroupIcon = findElement(ungroupButton, (element) => element.type === 'svg');
+    expect(ungroupIcon).not.toBeNull();
     ungroupButton?.props.onClick?.({});
     expect(mockWindowGroups.runAction).toHaveBeenCalledWith({
       type: 'UNGROUP_TAB',
@@ -786,7 +812,7 @@ describe('popup tab group management', () => {
     expect(fallbackButton?.props.children).toBe('https://github.com/org/repo/actions');
   });
 
-  it('refreshes the snapshot after Group Tabs Now succeeds', async () => {
+  it('refreshes the snapshot and animates the button after Group Tabs Now succeeds', async () => {
     vi.useFakeTimers();
     const sendMessage = vi.fn<(request: { type: string }) => Promise<unknown>>(async (request) => {
       if (request.type === 'GROUP_NOW') {
@@ -811,11 +837,19 @@ describe('popup tab group management', () => {
     expect(sendMessage).toHaveBeenCalledWith({ type: 'GROUP_NOW' });
     expect(mockWindowGroups.refresh).toHaveBeenCalledTimes(1);
     tree = render();
-    const status = findElement(
-      tree,
-      (element) => element.props.children === 'Grouped 2 tabs into 1 groups.',
-    );
-    expect(status).not.toBeNull();
+    const successHtml = renderToStaticMarkup(tree);
+    expect(successHtml).toContain('btn-success');
+    expect(successHtml).toContain('group-success-icon');
+    expect(successHtml).toContain('group-success-check');
+    expect(successHtml).not.toContain('alert-success');
+    expect(successHtml).not.toContain('Grouped 2 tabs into 1 groups.');
+
+    vi.advanceTimersByTime(1800);
+    tree = render();
+    const resetHtml = renderToStaticMarkup(tree);
+    expect(resetHtml).toContain('btn-primary');
+    expect(resetHtml).not.toContain('btn-success');
+    expect(resetHtml).toContain('Group Tabs Now');
   });
 
   it('surfaces group action errors in the popup alert', () => {

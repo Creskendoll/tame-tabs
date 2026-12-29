@@ -113,7 +113,11 @@ export default function StrategySection() {
           </div>
         ) : null}
 
-        <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label={t('strategy.title')}>
+        <div
+          className="join join-vertical w-full sm:join-horizontal"
+          role="group"
+          aria-label={t('strategy.title')}
+        >
           {STRATEGIES.map((strategy) => {
             const active = settings.strategy === strategy.id;
             return (
@@ -122,8 +126,8 @@ export default function StrategySection() {
                 type="button"
                 aria-pressed={active}
                 title={t(strategy.descriptionKey)}
-                className={`btn h-auto min-h-10 py-2 text-sm font-semibold ${
-                  active ? 'btn-soft btn-primary' : 'btn-outline border-base-300'
+                className={`join-item btn h-auto min-h-10 flex-1 py-2 text-sm font-semibold ${
+                  active ? 'btn-primary' : ''
                 }`}
                 onClick={() => void updateSettings({ strategy: strategy.id })}
               >

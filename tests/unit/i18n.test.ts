@@ -72,6 +72,38 @@ describe('CP6.1 i18n catalogs', () => {
     }
   });
 
+  it('localizes the extension brand name consistently in every locale', () => {
+    const expectedNames: Record<SupportedLocale, string> = {
+      'en-US': 'Tame Tabs',
+      de: 'Tadellos Tabs',
+      es: 'Tira Tabs',
+      fr: 'Tri Tabs',
+      it: 'Tieni Tabs',
+      pt: 'Turma Tabs',
+      tr: 'Tertip Tabs',
+    };
+    for (const [locale, expected] of Object.entries(expectedNames) as Array<
+      [SupportedLocale, string]
+    >) {
+      const catalog = CATALOGS[locale];
+      expect(catalog['app.name']).toBe(expected);
+      expect(catalog['grouped.tameTabsBadge']).toBe(expected);
+      expect(catalog['app.optionsTitle']).toContain(expected);
+      expect(catalog['strategy.subtitle']).toContain(expected);
+      const hyphenated = expected.replace(' ', '-');
+      expect(
+        catalog['grouped.subtitle']!.includes(expected) ||
+          catalog['grouped.subtitle']!.includes(hyphenated),
+      ).toBe(true);
+    }
+    for (const [, catalog] of Object.entries(CATALOGS).filter(([key]) => key !== 'en-US')) {
+      expect(catalog['app.optionsTitle']).not.toContain('Tame Tabs');
+      expect(catalog['strategy.subtitle']).not.toContain('Tame Tabs');
+      expect(catalog['grouped.subtitle']).not.toContain('Tame Tabs');
+      expect(catalog['grouped.subtitle']).not.toContain('Tame-Tabs');
+    }
+  });
+
   it('interpolates the active domain overrides notice and labels its toggle in every locale', () => {
     for (const [locale, catalog] of Object.entries(CATALOGS) as Array<
       [SupportedLocale, Record<string, string>]

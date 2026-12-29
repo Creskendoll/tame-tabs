@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { CHROME_GROUP_COLORS, type ChromeGroupColor } from '../shared/types';
 import { useI18n } from './useI18n';
 
@@ -73,10 +74,9 @@ function palettePosition(trigger: HTMLButtonElement | null): { top: number; left
   const rect = trigger.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0 && rect.top === 0 && rect.left === 0) return null;
   const flipAbove = rect.bottom + TRIGGER_GAP + PALETTE_HEIGHT > window.innerHeight;
-  // mt-2 contributes an 8px top margin, so offset the computed top when flipping above.
   const top = flipAbove
-    ? Math.max(VIEWPORT_EDGE, rect.top - PALETTE_HEIGHT - TRIGGER_GAP * 2)
-    : rect.bottom;
+    ? Math.max(VIEWPORT_EDGE, rect.top - PALETTE_HEIGHT - TRIGGER_GAP)
+    : Math.max(VIEWPORT_EDGE, rect.bottom + TRIGGER_GAP);
   const maxLeft = Math.max(VIEWPORT_EDGE, window.innerWidth - PALETTE_WIDTH - VIEWPORT_EDGE);
   const left = Math.min(Math.max(VIEWPORT_EDGE, rect.left), maxLeft);
   return { top, left };
@@ -94,12 +94,15 @@ export function ColorPicker({
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const paletteRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setPosition(palettePosition(triggerRef.current));
     const onMouseDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || paletteRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
@@ -132,6 +135,28 @@ export function ColorPicker({
     };
   }, [open]);
 
+  const paletteNode = open ? (
+    <div
+      ref={paletteRef}
+      className="dropdown dropdown-open"
+      style={
+        position
+          ? { position: 'fixed', top: position.top, left: position.left, zIndex: 9999 }
+          : undefined
+      }
+    >
+      <ColorPickerPalette
+        value={value}
+        onChange={(color) => {
+          onChange(color);
+          setOpen(false);
+        }}
+        className={position ? '' : 'left-0'}
+        style={position ? { position: 'static', marginTop: 0 } : undefined}
+      />
+    </div>
+  ) : null;
+
   return (
     <div
       ref={rootRef}
@@ -143,7 +168,13 @@ export function ColorPicker({
         className={compact ? 'btn btn-ghost btn-xs btn-square' : 'btn btn-outline btn-sm gap-2'}
         aria-label={ariaLabel ?? t('color.pickAria', { color: value })}
         aria-expanded={open}
-        onClick={() => setOpen((previous) => !previous)}
+        onClick={() =>
+          setOpen((previous) => {
+            const next = !previous;
+            if (next) setPosition(palettePosition(triggerRef.current));
+            return next;
+          })
+        }
       >
         <span
           className="inline-block h-4 w-4 rounded-full border border-base-300"
@@ -159,21 +190,9 @@ export function ColorPicker({
           </>
         )}
       </button>
-      {open ? (
-        <ColorPickerPalette
-          value={value}
-          onChange={(color) => {
-            onChange(color);
-            setOpen(false);
-          }}
-          className={position ? '' : 'left-0'}
-          style={
-            position
-              ? { position: 'fixed', top: position.top, left: position.left, zIndex: 50 }
-              : undefined
-          }
-        />
-      ) : null}
+      {paletteNode && typeof document !== 'undefined'
+        ? createPortal(paletteNode, document.body)
+        : paletteNode}
     </div>
   );
 }

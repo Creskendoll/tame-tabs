@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useI18n } from '../ui/useI18n';
 import { useSettings } from '../ui/useSettings';
 import { useTheme } from '../ui/theme';
@@ -13,6 +14,10 @@ export default function App() {
   const { settings } = useSettings();
   const { t } = useI18n();
   useTheme(settings.theme);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.title = t('app.optionsTitle');
+  }, [t]);
 
   const logoUrl =
     typeof chrome !== 'undefined' && chrome.runtime?.getURL

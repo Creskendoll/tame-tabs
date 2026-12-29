@@ -16,7 +16,7 @@ const STRATEGY_KEYS: Record<GroupingStrategy, string> = {
 };
 
 interface Feedback {
-  kind: 'success' | 'info' | 'error';
+  kind: 'info' | 'error';
   message: string;
 }
 
@@ -29,6 +29,7 @@ export default function App() {
       ? chrome.runtime.getURL('icons/icon.svg')
       : '/icons/icon.svg';
   const [grouping, setGrouping] = useState(false);
+  const [groupedSuccess, setGroupedSuccess] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const {
     snapshot,
@@ -39,13 +40,24 @@ export default function App() {
   } = useWindowGroups();
 
   useEffect(() => {
+    if (typeof document !== 'undefined') document.title = t('app.name');
+  }, [t]);
+
+  useEffect(() => {
     if (!feedback) return;
     const timer = setTimeout(() => setFeedback(null), 4000);
     return () => clearTimeout(timer);
   }, [feedback]);
 
+  useEffect(() => {
+    if (!groupedSuccess) return;
+    const timer = setTimeout(() => setGroupedSuccess(false), 1800);
+    return () => clearTimeout(timer);
+  }, [groupedSuccess]);
+
   async function handleGroupNow() {
     setGrouping(true);
+    setGroupedSuccess(false);
     setFeedback(null);
     setGroupsError(null);
     const response = await sendBackgroundRequest<GroupNowResult>({ type: 'GROUP_NOW' });
@@ -55,10 +67,7 @@ export default function App() {
       if (groupedTabCount === 0 || groupCount === 0) {
         setFeedback({ kind: 'info', message: t('popup.nothingToGroup') });
       } else {
-        setFeedback({
-          kind: 'success',
-          message: t('popup.groupedToast', { tabs: groupedTabCount, groups: groupCount }),
-        });
+        setGroupedSuccess(true);
       }
     } else {
       setFeedback({ kind: 'error', message: response.error.message });
@@ -81,7 +90,7 @@ export default function App() {
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img src={logoUrl} alt="" width={24} height={24} className="h-6 w-6 shrink-0" />
-            <h1 className="text-xl font-bold">{t('app.name')}</h1>
+            <h1 className="text-lg font-bold">{t('app.name')}</h1>
           </div>
         </header>
         <p className="text-sm opacity-70" role="status">
@@ -96,7 +105,7 @@ export default function App() {
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <img src={logoUrl} alt="" width={24} height={24} className="h-6 w-6 shrink-0" />
-          <h1 className="text-xl font-bold">{t('app.name')}</h1>
+          <h1 className="text-lg font-bold">{t('app.name')}</h1>
         </div>
         <button
           type="button"
@@ -106,11 +115,11 @@ export default function App() {
           onClick={openOptions}
         >
           <svg
-            className="h-4 w-4"
+            className="h-5 w-5"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -121,67 +130,59 @@ export default function App() {
         </button>
       </header>
 
-      <div className="card card-border card-sm bg-base-200">
-        <div className="card-body gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium">{t('popup.extension')}</span>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="toggle toggle-primary toggle-sm"
-                aria-label={t('popup.masterEnabledAria')}
-                title={settings.enabled ? t('common.enabled') : t('common.disabled')}
-                checked={settings.enabled}
-                onChange={(event) => void updateSettings({ enabled: event.target.checked })}
-              />
-            </label>
-          </div>
+      <div className="space-y-2 rounded-field bg-base-200 p-4">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium">{t('popup.extension')}</span>
+          <input
+            type="checkbox"
+            className="toggle toggle-primary toggle-sm"
+            aria-label={t('popup.masterEnabledAria')}
+            title={settings.enabled ? t('common.enabled') : t('common.disabled')}
+            checked={settings.enabled}
+            onChange={(event) => void updateSettings({ enabled: event.target.checked })}
+          />
+        </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium">{t('popup.autoGrouping')}</span>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="toggle toggle-primary toggle-sm"
-                aria-label={t('popup.autoGroupingAria')}
-                title={settings.autoGrouping ? t('common.on') : t('common.off')}
-                checked={settings.autoGrouping}
-                disabled={!settings.enabled}
-                onChange={(event) => void updateSettings({ autoGrouping: event.target.checked })}
-              />
-            </label>
-          </div>
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium">{t('popup.autoGrouping')}</span>
+          <input
+            type="checkbox"
+            className="toggle toggle-primary toggle-sm"
+            aria-label={t('popup.autoGroupingAria')}
+            title={settings.autoGrouping ? t('common.on') : t('common.off')}
+            checked={settings.autoGrouping}
+            disabled={!settings.enabled}
+            onChange={(event) => void updateSettings({ autoGrouping: event.target.checked })}
+          />
+        </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium">{t('popup.autoPreventDuplicates')}</span>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="toggle toggle-primary toggle-sm"
-                aria-label={t('popup.autoPreventDuplicatesAria')}
-                title={settings.autoPreventDuplicates ? t('common.on') : t('common.off')}
-                checked={settings.autoPreventDuplicates}
-                disabled={!settings.enabled}
-                onChange={(event) =>
-                  void updateSettings({ autoPreventDuplicates: event.target.checked })
-                }
-              />
-            </label>
-          </div>
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium">{t('popup.autoPreventDuplicates')}</span>
+          <input
+            type="checkbox"
+            className="toggle toggle-primary toggle-sm"
+            aria-label={t('popup.autoPreventDuplicatesAria')}
+            title={settings.autoPreventDuplicates ? t('common.on') : t('common.off')}
+            checked={settings.autoPreventDuplicates}
+            disabled={!settings.enabled}
+            onChange={(event) =>
+              void updateSettings({ autoPreventDuplicates: event.target.checked })
+            }
+          />
         </div>
       </div>
 
-      <div className="rounded-box border border-base-300 p-2 text-sm">
-        <span className="text-xs font-medium opacity-70">{t('popup.strategy')}</span>
-        <div className="join mt-2 w-full" role="group" aria-label={t('popup.strategy')}>
+      <div className="space-y-2">
+        <span className="text-xs font-medium text-base-content/60">{t('popup.strategy')}</span>
+        <div className="join w-full" role="group" aria-label={t('popup.strategy')}>
           {STRATEGIES.map((strategy) => {
             const active = settings.strategy === strategy;
             return (
               <button
                 key={strategy}
                 type="button"
-                className={`btn btn-xs join-item h-auto min-h-8 flex-1 whitespace-normal break-words px-2 py-2 leading-tight ${
-                  active ? 'btn-primary' : 'btn-ghost'
+                className={`join-item btn btn-xs h-auto min-h-8 flex-1 whitespace-normal break-words px-0 py-2 text-xs font-medium leading-tight ${
+                  active ? 'btn-primary' : ''
                 }`}
                 aria-pressed={active}
                 onClick={() => void updateSettings({ strategy })}
@@ -195,11 +196,31 @@ export default function App() {
 
       <button
         type="button"
-        className="btn btn-primary btn-sm w-full"
+        className={`btn btn-sm w-full text-sm font-medium transition-colors ${
+          groupedSuccess ? 'btn-success' : 'btn-primary'
+        }`}
+        aria-label={groupedSuccess ? t('popup.groupTabsNow') : undefined}
         disabled={!settings.enabled || grouping}
         onClick={() => void handleGroupNow()}
       >
-        {grouping ? t('popup.grouping') : t('popup.groupTabsNow')}
+        {groupedSuccess ? (
+          <svg
+            className="group-success-icon h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path className="group-success-check" d="M5 13l4 4L19 7" />
+          </svg>
+        ) : grouping ? (
+          t('popup.grouping')
+        ) : (
+          t('popup.groupTabsNow')
+        )}
       </button>
 
       {displayedError ? (
@@ -208,11 +229,8 @@ export default function App() {
         </div>
       ) : null}
 
-      {feedback?.kind === 'success' || feedback?.kind === 'info' ? (
-        <div
-          className={`alert ${feedback.kind === 'info' ? 'alert-info' : 'alert-success'} py-2 text-xs`}
-          role="status"
-        >
+      {feedback?.kind === 'info' ? (
+        <div className="alert alert-info py-2 text-xs" role="status">
           {feedback.message}
         </div>
       ) : null}

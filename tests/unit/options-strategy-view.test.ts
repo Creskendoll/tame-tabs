@@ -137,6 +137,7 @@ describe('Options sticky top bar', () => {
       html.indexOf('id="strategy"'),
       html.indexOf('id="naming"'),
     );
+    expect(strategySectionHtml).toContain('class="join join-vertical w-full sm:join-horizontal"');
     expect(strategySectionHtml).toContain('role="group" aria-label="Grouping strategy"');
     const buttons = strategySectionHtml.match(/<button[^>]*>/g) ?? [];
     const strategyButtons = buttons.filter((button) => button.includes('min-h-10'));
@@ -144,11 +145,9 @@ describe('Options sticky top bar', () => {
     expect(strategyButtons.filter((button) => button.includes('aria-pressed="true"'))).toHaveLength(
       1,
     );
-    expect(
-      strategyButtons.filter((button) => button.includes('btn-soft btn-primary')),
-    ).toHaveLength(1);
+    expect(strategyButtons.filter((button) => button.includes('btn-primary'))).toHaveLength(1);
     for (const button of strategyButtons) {
-      expect(button).toContain('class="btn ');
+      expect(button).toContain('class="join-item btn ');
       expect(button).toContain('h-auto');
       expect(button).toContain('py-2');
       expect(button).not.toContain('cursor-pointer');
