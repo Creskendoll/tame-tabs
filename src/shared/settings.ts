@@ -1,11 +1,10 @@
+import { isChromeGroupColor } from './colors';
 import { SUPPORTED_LOCALES } from './i18n';
 import {
   BUILTIN_CATEGORIES,
-  CHROME_GROUP_COLORS,
   DEFAULT_SETTINGS,
   type AiSettings,
   type CategoryDefinition,
-  type ChromeGroupColor,
   type ColorMode,
   type DomainCategoryRule,
   type ExtensionSettings,
@@ -30,10 +29,6 @@ const NAMING_FIELDS = ['subdirectory', 'domain', 'category', 'separator'] as con
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isChromeGroupColor(value: unknown): value is ChromeGroupColor {
-  return typeof value === 'string' && (CHROME_GROUP_COLORS as readonly string[]).includes(value);
 }
 
 function normalizeTheme(raw: unknown): ThemePreference {

@@ -55,12 +55,12 @@ export default function DuplicateTabsSection() {
         ) : null}
 
         <div className="divide-y divide-base-300 rounded-box border border-base-300">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-2">
             <div className="min-w-0">
               <span className="text-sm font-medium">{t('duplicates.autoPreventLabel')}</span>
               <p className="text-xs opacity-60">{t('duplicates.autoPreventHint')}</p>
             </div>
-            <label className="flex cursor-pointer items-center gap-2.5">
+            <label className="flex items-center gap-2.5">
               <span className="text-xs opacity-60">
                 {settings.autoPreventDuplicates ? t('common.on') : t('common.off')}
               </span>
@@ -77,7 +77,7 @@ export default function DuplicateTabsSection() {
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-2">
             <button
               type="button"
               className="btn btn-primary btn-sm"

@@ -4,6 +4,7 @@ import {
   normalizeSettings,
   SETTINGS_KEY,
   updateSettings,
+  updateSettingsWithPrevious,
 } from '../../src/background/storage';
 import { BUILTIN_CATEGORIES, DEFAULT_SETTINGS } from '../../src/shared/types';
 
@@ -66,6 +67,21 @@ describe('serialized settings storage', () => {
     expect((store[SETTINGS_KEY] as { autoPreventDuplicates: boolean }).autoPreventDuplicates).toBe(
       true,
     );
+  });
+
+  it('computes previous and next atomically inside the serialized queue', async () => {
+    const [first, second] = await Promise.all([
+      updateSettingsWithPrevious({ autoGrouping: true }),
+      updateSettingsWithPrevious({ autoPreventDuplicates: true }),
+    ]);
+
+    expect(first.previous).toMatchObject({
+      autoGrouping: false,
+      autoPreventDuplicates: false,
+    });
+    expect(first.next).toMatchObject({ autoGrouping: true, autoPreventDuplicates: false });
+    expect(second.previous).toMatchObject({ autoGrouping: true, autoPreventDuplicates: false });
+    expect(second.next).toMatchObject({ autoGrouping: true, autoPreventDuplicates: true });
   });
 
   it('merges nested naming and ai patches concurrently without losing writes', async () => {

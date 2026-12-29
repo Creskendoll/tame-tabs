@@ -76,5 +76,4 @@ export type ErrorCode =
   | 'INVALID_SETTINGS'
   | 'AI_UNAVAILABLE'
   | 'AI_DOWNLOAD_FAILED'
-  | 'PERMISSION_DENIED'
   | 'INTERNAL_ERROR';

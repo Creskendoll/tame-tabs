@@ -349,6 +349,24 @@ describe('ChromeBuiltinAiProvider.classify', () => {
     }
   });
 
+  it('preserves the api receiver binding when calling create', async () => {
+    const destroy = vi.fn<() => void>();
+    const api: { create?: (options?: DownloadOptions) => Promise<FakeSession> } = {};
+    api.create = async function (this: unknown): Promise<FakeSession> {
+      if (this !== api) throw new TypeError('Illegal invocation');
+      return { prompt: vi.fn<PromptMock>(async () => 'news'), destroy };
+    };
+    stubAiGlobals({ LanguageModel: api });
+    await expect(
+      new ChromeBuiltinAiProvider().classify({
+        domain: 'example.com',
+        title: 'Story',
+        categories: CATEGORIES,
+      }),
+    ).resolves.toBe('news');
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
   it('enforces a default 10 second timeout when no timeout is provided', async () => {
     vi.useFakeTimers();
     try {

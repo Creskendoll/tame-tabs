@@ -32,7 +32,7 @@ export function ColorPickerPalette({ value, onChange }: ColorPickerPaletteProps)
     <div
       role="group"
       aria-label={t('color.choose')}
-      className="absolute top-full left-0 z-20 mt-1 grid w-max grid-cols-3 gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+      className="dropdown-content left-0 mt-2 grid w-max grid-cols-3 gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
     >
       {CHROME_GROUP_COLORS.map((color) => (
         <button
@@ -79,7 +79,10 @@ export function ColorPicker({ value, onChange, ariaLabel, showLabel = false }: C
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative inline-block">
+    <div
+      ref={rootRef}
+      className={`dropdown dropdown-bottom dropdown-start ${open ? 'dropdown-open' : ''}`}
+    >
       <button
         ref={triggerRef}
         type="button"

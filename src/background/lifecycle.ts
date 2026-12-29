@@ -60,7 +60,7 @@ export function registerLifecycleListeners(): void {
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     const navigationChanged = changeInfo.url !== undefined || changeInfo.status === 'complete';
-    const membershipChanged = changeInfo.pinned === true || changeInfo.groupId === -1;
+    const membershipChanged = changeInfo.pinned === true || changeInfo.groupId !== undefined;
     if (!navigationChanged && !membershipChanged) return;
     const windowId = tab.windowId;
     if (typeof windowId !== 'number') return;

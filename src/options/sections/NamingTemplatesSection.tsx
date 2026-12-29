@@ -143,7 +143,7 @@ export function NamingTemplateEditor({
       role="group"
       aria-label={t('naming.tokensAria')}
     >
-      <span className="mr-1 text-xs opacity-60">{t('naming.tokens')}:</span>
+      <span className="text-xs opacity-60">{t('naming.tokens')}:</span>
       {TOKENS.map(({ token, hintKey }) => (
         <button
           key={token}
@@ -173,7 +173,7 @@ export function NamingTemplateEditor({
           };
           const preview = formatGroupName(naming[field], resolvedSample, naming.separator);
           return (
-            <div key={field} className="space-y-2.5 px-4 py-3">
+            <div key={field} className="space-y-2 px-4 py-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <label className="text-sm font-medium" htmlFor={id}>
@@ -181,7 +181,7 @@ export function NamingTemplateEditor({
                   </label>
                   <p className="text-xs opacity-60">{t(descriptionKey)}</p>
                 </div>
-                <div className="rounded-box bg-base-200 px-3 py-1 text-xs">
+                <div className="badge badge-ghost h-auto whitespace-normal px-2 py-2 text-xs">
                   <span className="opacity-60">{t('naming.preview')} </span>
                   <span className="font-semibold">{preview || t('naming.emptyPreview')}</span>
                 </div>
@@ -193,7 +193,7 @@ export function NamingTemplateEditor({
                     inputs.current[field] = element;
                   }}
                   type="text"
-                  className="input input-bordered input-sm w-full max-w-md font-mono"
+                  className="input input-sm w-full max-w-md font-mono"
                   value={naming[field]}
                   onFocus={() => setActiveField(field)}
                   onChange={(event) => updateField(field, event.target.value)}
@@ -215,9 +215,9 @@ export function NamingTemplateEditor({
         },
       )}
 
-      {strategy ? null : <div className="px-4 py-2.5">{tokenBar}</div>}
+      {strategy ? null : <div className="px-4 py-2">{tokenBar}</div>}
 
-      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-2">
         <label className="text-sm font-medium" htmlFor="naming-separator">
           {t('naming.separator')}
         </label>
@@ -234,7 +234,7 @@ export function NamingTemplateEditor({
           <input
             id="naming-separator"
             type="text"
-            className="input input-bordered input-sm w-24 text-center font-mono"
+            className="input input-sm w-24 text-center font-mono"
             value={naming.separator}
             onChange={(event) => persist({ ...naming, separator: event.target.value })}
             onBlur={flush}
@@ -250,7 +250,7 @@ export default function NamingTemplatesSection() {
   const { t } = useI18n();
 
   return (
-    <section id="naming" className="card card-border scroll-mt-44 bg-base-100 shadow-sm">
+    <section id="naming" className="card card-border bg-base-100 shadow-sm">
       <div className="card-body gap-5">
         <div>
           <h2 className="card-title text-xl">{t('naming.title')}</h2>

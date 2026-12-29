@@ -65,7 +65,7 @@ export default function PreferencesSection() {
             <span className="text-sm font-medium">{t('preferences.theme')}</span>
             <select
               id="preference-theme"
-              className="select select-bordered w-full"
+              className="select w-full"
               aria-label={t('preferences.theme')}
               value={settings.theme}
               onChange={(event) =>
@@ -84,7 +84,7 @@ export default function PreferencesSection() {
             <span className="text-sm font-medium">{t('preferences.language')}</span>
             <select
               id="preference-locale"
-              className="select select-bordered w-full"
+              className="select w-full"
               aria-label={t('preferences.language')}
               value={settings.locale}
               onChange={(event) =>
@@ -101,7 +101,7 @@ export default function PreferencesSection() {
           </label>
         </div>
 
-        <div className="space-y-3 rounded-box border border-base-300 p-4">
+        <div className="space-y-4 rounded-box border border-base-300 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="font-medium">{t('preferences.shortcuts')}</h3>

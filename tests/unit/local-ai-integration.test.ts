@@ -300,6 +300,46 @@ describe('CP5.3 Local AI router messages', () => {
     expect(h.getSettings().ai.enabled).toBe(false);
   });
 
+  it('does not let a cancelled download reset ai.enabled after a re-enable', async () => {
+    const h = createHarness({ ai: { enabled: false } });
+    vi.stubGlobal('chrome', h.chrome);
+    let rejectFirst: ((error: Error) => void) | undefined;
+    let availabilityCall = 0;
+    const provider = createFakeProvider({
+      getAvailability: vi.fn<AvailabilityMock>(async () => {
+        availabilityCall += 1;
+        return availabilityCall < 3 ? { state: 'downloadable' } : { state: 'available' };
+      }),
+      ensureModelReady: vi.fn<EnsureReadyMock>(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectFirst = reject;
+          }),
+      ),
+    });
+    setAiProvider(provider);
+
+    const firstEnable = handleMessage({ type: 'ENABLE_AI_AND_DOWNLOAD' });
+    await flushAsync();
+    expect(rejectFirst).toBeDefined();
+    await expect(handleMessage({ type: 'CANCEL_AI_DOWNLOAD' })).resolves.toMatchObject({
+      ok: true,
+      data: { state: 'downloadable' },
+    });
+    await expect(handleMessage({ type: 'ENABLE_AI_AND_DOWNLOAD' })).resolves.toEqual({
+      ok: true,
+      data: { state: 'available' },
+    });
+    expect(h.getSettings().ai.enabled).toBe(true);
+
+    rejectFirst?.(new Error('aborted'));
+    await expect(firstEnable).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'AI_DOWNLOAD_FAILED' },
+    });
+    expect(h.getSettings().ai.enabled).toBe(true);
+  });
+
   it('resets ai.enabled and returns AI_DOWNLOAD_FAILED when download fails', async () => {
     const h = createHarness({ ai: { enabled: true } });
     vi.stubGlobal('chrome', h.chrome);

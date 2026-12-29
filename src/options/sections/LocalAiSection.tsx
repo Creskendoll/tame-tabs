@@ -346,7 +346,7 @@ export default function LocalAiSection() {
             <span className="text-xs font-medium opacity-70">{t('ai.searchLabel')}</span>
             <input
               type="search"
-              className="input input-bordered input-sm w-full max-w-sm"
+              className="input input-sm w-full max-w-sm"
               placeholder={t('ai.searchPlaceholder')}
               aria-label={t('ai.searchAria')}
               value={search}
@@ -382,7 +382,7 @@ export default function LocalAiSection() {
                       <td className="font-mono text-xs">{entry.domain}</td>
                       <td>
                         <select
-                          className="select select-bordered select-xs"
+                          className="select select-xs"
                           aria-label={t('ai.categoryForAria', { domain: entry.domain })}
                           value={entry.categoryId ?? ''}
                           onChange={(event) =>

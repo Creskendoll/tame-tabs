@@ -154,6 +154,7 @@ describe('shared ColorPicker', () => {
     );
     expect(html).toContain('aria-label="Fixed group color"');
     expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('dropdown');
     expect(html).toContain(CHROME_COLOR_HEX.blue);
     expect(html).toContain('blue');
   });
@@ -165,6 +166,9 @@ describe('shared ColorPicker', () => {
         onChange: () => undefined,
       }),
     );
+    expect(html).toContain('dropdown-content');
+    expect(html).toContain('mt-2');
+    expect(html).toContain('p-2');
     expect(html).toContain('w-max');
     expect(html).toContain('grid-cols-3');
     expect(html).not.toContain('btn-circle');

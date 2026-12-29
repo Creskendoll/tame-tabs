@@ -100,7 +100,7 @@ export default function StrategySection() {
   }
 
   return (
-    <section id="strategy" className="card card-border scroll-mt-44 bg-base-100 shadow-sm">
+    <section id="strategy" className="card card-border bg-base-100 shadow-sm">
       <div className="card-body gap-5">
         <div>
           <h2 className="card-title text-xl">{t('strategy.title')}</h2>
@@ -122,10 +122,8 @@ export default function StrategySection() {
                 type="button"
                 aria-pressed={active}
                 title={t(strategy.descriptionKey)}
-                className={`card card-border flex-row cursor-pointer items-center justify-center gap-2 p-2 text-center text-sm font-semibold transition ${
-                  active
-                    ? 'border-primary bg-primary/10'
-                    : 'hover:border-base-content/30 hover:bg-base-200'
+                className={`btn h-auto min-h-10 py-2 text-sm font-semibold ${
+                  active ? 'btn-soft btn-primary' : 'btn-outline border-base-300'
                 }`}
                 onClick={() => void updateSettings({ strategy: strategy.id })}
               >
@@ -137,9 +135,9 @@ export default function StrategySection() {
         </div>
 
         <div className="divide-y divide-base-300 rounded-box border border-base-300">
-          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-2">
             <span className="min-w-0 text-sm font-medium">{t('popup.autoGrouping')}</span>
-            <label className="flex cursor-pointer items-center gap-2.5">
+            <label className="flex items-center gap-2.5">
               <span className="text-xs opacity-60">
                 {settings.autoGrouping ? t('common.on') : t('common.off')}
               </span>
@@ -154,7 +152,7 @@ export default function StrategySection() {
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-2">
             <label htmlFor="strategy-min-tabs" className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm font-medium">{t('strategy.minTabsLabel')}</span>
               <span className="text-xs opacity-60">{t('strategy.minTabsHint')}</span>
@@ -164,7 +162,7 @@ export default function StrategySection() {
               type="number"
               min={2}
               step={1}
-              className="input input-bordered input-sm w-20 text-center"
+              className="input input-sm w-20 text-center"
               value={minTabsDraft}
               onChange={(event) => {
                 setMinTabsDraft(event.target.value);
@@ -197,7 +195,7 @@ export default function StrategySection() {
           </div>
 
           {settings.strategy !== 'category' ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-2">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-sm font-medium">{t('strategy.respectSubdomains')}</span>
                 <span className="text-xs opacity-60">
@@ -206,7 +204,7 @@ export default function StrategySection() {
                     : t('strategy.respectSubdomainsOff')}
                 </span>
               </div>
-              <label className="cursor-pointer">
+              <label>
                 <input
                   type="checkbox"
                   className="toggle toggle-primary"
@@ -221,11 +219,11 @@ export default function StrategySection() {
           ) : null}
 
           {settings.strategy !== 'category' && settings.domainRules.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-2">
               <span className="min-w-0 text-sm font-medium">
                 {t('strategy.activeOverridesNotice', { count: settings.domainRules.length })}
               </span>
-              <label className="flex cursor-pointer items-center gap-2.5">
+              <label className="flex items-center gap-2.5">
                 <span className="text-xs opacity-60">
                   {settings.domainOverridesEnabled ? t('common.on') : t('common.off')}
                 </span>
@@ -242,7 +240,7 @@ export default function StrategySection() {
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-2">
             <span className="min-w-0 text-sm font-medium">{t('strategy.colorMode')}</span>
             <div className="flex flex-wrap items-center gap-3">
               <div className="join" role="group" aria-label={t('strategy.colorMode')}>

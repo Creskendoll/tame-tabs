@@ -65,7 +65,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <main className="w-[340px] space-y-3 bg-base-100 p-4 text-base-content" aria-busy="true">
+      <main className="w-[340px] space-y-4 bg-base-100 p-4 text-base-content" aria-busy="true">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img src={logoUrl} alt="" width={24} height={24} className="h-6 w-6 shrink-0" />
@@ -80,7 +80,7 @@ export default function App() {
   }
 
   return (
-    <main className="w-[340px] space-y-3 bg-base-100 p-4 text-base-content">
+    <main className="w-[340px] space-y-4 bg-base-100 p-4 text-base-content">
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <img src={logoUrl} alt="" width={24} height={24} className="h-6 w-6 shrink-0" />
@@ -109,8 +109,8 @@ export default function App() {
         </button>
       </header>
 
-      <div className="card card-border bg-base-200">
-        <div className="card-body gap-2 p-3">
+      <div className="card card-border card-sm bg-base-200">
+        <div className="card-body gap-2">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">{t('popup.extension')}</span>
             <label className="flex items-center gap-2">
@@ -159,16 +159,16 @@ export default function App() {
         </div>
       </div>
 
-      <div className="rounded-box border border-base-300 px-3 py-2 text-sm">
+      <div className="rounded-box border border-base-300 p-2 text-sm">
         <span className="text-xs font-medium opacity-70">{t('popup.strategy')}</span>
-        <div className="join mt-1 w-full" role="group" aria-label={t('popup.strategy')}>
+        <div className="join mt-2 w-full" role="group" aria-label={t('popup.strategy')}>
           {STRATEGIES.map((strategy) => {
             const active = settings.strategy === strategy;
             return (
               <button
                 key={strategy}
                 type="button"
-                className={`btn btn-xs join-item h-auto min-h-6 flex-1 cursor-pointer whitespace-normal break-words px-1 py-1 leading-tight text-balance ${
+                className={`btn btn-xs join-item h-auto min-h-8 flex-1 whitespace-normal break-words px-2 py-2 leading-tight ${
                   active ? 'btn-primary' : 'btn-ghost'
                 }`}
                 aria-pressed={active}

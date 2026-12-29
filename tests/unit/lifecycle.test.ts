@@ -1390,6 +1390,21 @@ describe('session-safe lifecycle listeners', () => {
     expect(h.managedRecords()).toEqual({});
   });
 
+  it('dissolves a small managed group when a tab is dragged into another group', async () => {
+    const h = setup({ strategy: 'domain', enabled: true, autoGrouping: false, minTabsPerGroup: 2 });
+    h.addGroup({ id: 500, title: 'Other group' });
+    const first = h.addTab({ url: 'https://example.de/1' });
+    const second = h.addTab({ url: 'https://example.de/2' });
+    await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+    expect(Object.keys(h.managedRecords())).toHaveLength(1);
+
+    h.getTab(second.id).groupId = 500;
+    await h.emitTabUpdated(second.id, { groupId: 500 });
+
+    expect(h.getTab(first.id).groupId).toBe(-1);
+    expect(h.managedRecords()).toEqual({});
+  });
+
   it('refreshes {count} titles when pinning a tab leaves a surviving managed group', async () => {
     const h = setup({
       strategy: 'domain',

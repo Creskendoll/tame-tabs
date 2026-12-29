@@ -213,7 +213,8 @@ describe('CP2 popup UI', () => {
     expect(html.match(/>Site Category</g)).toHaveLength(1);
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(html.match(/aria-pressed="false"/g)).toHaveLength(2);
-    expect(html).toContain('cursor-pointer');
+    expect(html).toMatch(/btn btn-xs join-item/);
+    expect(html).not.toContain('cursor-pointer');
     expect(html).not.toContain('badge');
   });
 
