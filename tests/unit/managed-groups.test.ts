@@ -3,7 +3,6 @@ import {
   clearAllManagedGroups,
   clearManagedGroupsForWindow,
   getManagedGroups,
-  isManagedGroup,
   reconcileManagedGroups,
   registerManagedGroup,
   removeManagedGroup,
@@ -125,15 +124,11 @@ describe('managed tab-group registry', () => {
       createdAt: 3,
     });
 
-    expect(await isManagedGroup(10)).toBe(true);
-    expect(await isManagedGroup(99)).toBe(false);
-    expect(await isManagedGroup(500)).toBe(false);
-
     const records = await getManagedGroups();
     expect(Object.keys(records).sort()).toEqual(['10', '11', '12']);
+    expect(records['10']).toBeDefined();
 
     await removeManagedGroup(11);
-    expect(await isManagedGroup(11)).toBe(false);
     expect(Object.keys(await getManagedGroups()).sort()).toEqual(['10', '12']);
   });
 
@@ -162,9 +157,6 @@ describe('managed tab-group registry', () => {
 
     const reconciled = await reconcileManagedGroups(1, [10]);
     expect(Object.keys(reconciled).sort()).toEqual(['10', '12']);
-    expect(await isManagedGroup(10)).toBe(true);
-    expect(await isManagedGroup(11)).toBe(false);
-    expect(await isManagedGroup(12)).toBe(true);
 
     const again = await reconcileManagedGroups(1, [10]);
     expect(Object.keys(again).sort()).toEqual(['10', '12']);
@@ -187,8 +179,6 @@ describe('managed tab-group registry', () => {
     });
 
     await clearManagedGroupsForWindow(1);
-    expect(await isManagedGroup(10)).toBe(false);
-    expect(await isManagedGroup(12)).toBe(true);
     expect(store[MANAGED_GROUPS_KEY]).toEqual({
       '12': expect.objectContaining({ groupId: 12 }),
     });

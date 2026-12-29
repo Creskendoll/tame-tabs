@@ -154,6 +154,7 @@ describe('shared ColorPicker', () => {
     );
     expect(html).toContain('aria-label="Fixed group color"');
     expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('dropdown');
     expect(html).toContain(CHROME_COLOR_HEX.blue);
     expect(html).toContain('blue');
   });
@@ -165,6 +166,9 @@ describe('shared ColorPicker', () => {
         onChange: () => undefined,
       }),
     );
+    expect(html).toContain('dropdown-content');
+    expect(html).toContain('mt-2');
+    expect(html).toContain('p-2');
     expect(html).toContain('w-max');
     expect(html).toContain('grid-cols-3');
     expect(html).not.toContain('btn-circle');
@@ -175,6 +179,36 @@ describe('shared ColorPicker', () => {
       expect(html).toContain(`aria-label="${color}"`);
       expect(html).toContain(`title="${color}"`);
     }
+  });
+
+  it('renders a compact icon-only trigger for popup group rows', () => {
+    const html = renderToStaticMarkup(
+      createElement(ColorPicker, {
+        value: 'blue',
+        compact: true,
+        ariaLabel: 'Group color for Trip',
+        onChange: () => undefined,
+      }),
+    );
+    expect(html).toContain('btn btn-ghost btn-xs btn-square');
+    expect(html).toContain('aria-label="Group color for Trip"');
+    expect(html).not.toContain('▾');
+    expect(html).not.toContain('>blue<');
+  });
+
+  it('supports viewport-positioned palettes with custom class and style', () => {
+    const html = renderToStaticMarkup(
+      createElement(ColorPickerPalette, {
+        value: 'blue',
+        onChange: () => undefined,
+        className: 'fixed-palette',
+        style: { position: 'fixed', top: 10, left: 20 },
+      }),
+    );
+    expect(html).toContain('dropdown-content');
+    expect(html).toContain('mt-2');
+    expect(html).toContain('fixed-palette');
+    expect(html).toContain('position:fixed');
   });
 });
 

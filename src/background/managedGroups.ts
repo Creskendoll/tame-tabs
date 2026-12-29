@@ -1,16 +1,7 @@
 import type { ManagedGroupRecord } from '../shared/types';
-import { MANAGED_GROUPS_KEY } from './storage';
+import { createSerialQueue, MANAGED_GROUPS_KEY } from './storage';
 
-let mutationQueue: Promise<unknown> = Promise.resolve();
-
-function serializeMutation<T>(task: () => Promise<T>): Promise<T> {
-  const run = mutationQueue.then(task, task);
-  mutationQueue = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
-}
+const serializeMutation = createSerialQueue();
 
 async function saveManagedGroups(records: Record<string, ManagedGroupRecord>): Promise<void> {
   await chrome.storage.local.set({ [MANAGED_GROUPS_KEY]: records });
@@ -84,11 +75,6 @@ export function clearAllManagedGroups(): Promise<void> {
   return serializeMutation(async () => {
     await saveManagedGroups({});
   });
-}
-
-export async function isManagedGroup(groupId: number): Promise<boolean> {
-  const records = await getManagedGroups();
-  return Object.prototype.hasOwnProperty.call(records, String(groupId));
 }
 
 export function reconcileManagedGroups(

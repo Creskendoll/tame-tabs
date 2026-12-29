@@ -85,7 +85,7 @@ export default function PopupGroupsList({ snapshot, runAction }: PopupGroupsList
                   <input
                     ref={editInputRef}
                     type="text"
-                    className="input input-bordered input-xs flex-1 min-w-0"
+                    className="input input-xs flex-1 min-w-0"
                     aria-label={t('grouped.groupTitleAria')}
                     value={draftTitle}
                     onChange={(event) => setDraftTitle(event.target.value)}
@@ -208,14 +208,14 @@ export default function PopupGroupsList({ snapshot, runAction }: PopupGroupsList
                 </div>
               </div>
               <div className="collapse-content px-2 pb-2 pt-0">
-                <ul className="space-y-1">
+                <ul className="space-y-2">
                   {group.tabs.map((tab) => {
                     const tabTitle =
                       tab.title || tab.url || t('grouped.tabFallback', { id: tab.tabId });
                     return (
                       <li
                         key={tab.tabId}
-                        className="flex items-center justify-between gap-2 rounded px-2 py-1 hover:bg-base-200"
+                        className="flex items-center justify-between gap-2 rounded p-2 hover:bg-base-200"
                       >
                         <button
                           type="button"

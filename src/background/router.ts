@@ -1,11 +1,7 @@
 import type { BackgroundRequest, BackgroundResponse, ShortcutInfo } from '../shared/messages';
 import type { AiAvailabilityStatus } from '../shared/messages';
-import { validateSettingsPatch } from '../shared/settings';
-import {
-  CHROME_GROUP_COLORS,
-  type ExtensionSettings,
-  type ManagedGroupRecord,
-} from '../shared/types';
+import { isChromeGroupColor } from '../shared/colors';
+import type { ExtensionSettings, ManagedGroupRecord } from '../shared/types';
 import {
   clearAiCache,
   clearCategoryFromAiCache,
@@ -16,6 +12,7 @@ import {
 import type { CategoryAiProvider } from './ai/provider';
 import { deduplicateAllWindowsNow } from './duplicates';
 import {
+  asTabIds,
   dissolveSmallManagedGroups,
   getAiProvider,
   getWindowSnapshot,
@@ -31,7 +28,7 @@ import {
   withWindowLock,
 } from './executor';
 import { getManagedGroups, removeManagedGroup, updateManagedGroup } from './managedGroups';
-import { getSettings, updateSettings } from './storage';
+import { getSettings, updateSettings, updateSettingsWithPrevious } from './storage';
 
 interface ActiveAiDownload {
   controller: AbortController;
@@ -87,10 +84,6 @@ function groupNotFound(groupId: number): BackgroundResponse {
   };
 }
 
-function toTabIds(ids: number[]): number | [number, ...number[]] {
-  return ids.length === 1 ? ids[0]! : (ids as [number, ...number[]]);
-}
-
 function categoriesAddedOrRemoved(previous: ExtensionSettings, next: ExtensionSettings): boolean {
   const previousIds = new Set(previous.categories.map((category) => category.id));
   const nextIds = new Set(next.categories.map((category) => category.id));
@@ -125,19 +118,7 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
       case 'UPDATE_SETTINGS': {
         const patch = request.patch ?? {};
         try {
-          validateSettingsPatch(patch);
-        } catch (error) {
-          if (error instanceof RangeError) {
-            return {
-              ok: false,
-              error: { code: 'INVALID_SETTINGS', message: error.message },
-            };
-          }
-          throw error;
-        }
-        const previous = await getSettings();
-        try {
-          const settings = await updateSettings(patch);
+          const { previous, next: settings } = await updateSettingsWithPrevious(patch);
           const nextCategoryIds = new Set(settings.categories.map((category) => category.id));
           const removedCategoryIds = previous.categories
             .filter((category) => !nextCategoryIds.has(category.id))
@@ -255,7 +236,7 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
         });
       }
       case 'RECOLOR_MANAGED_GROUP': {
-        if (!(CHROME_GROUP_COLORS as readonly string[]).includes(request.color)) {
+        if (!isChromeGroupColor(request.color)) {
           return {
             ok: false,
             error: { code: 'INVALID_SETTINGS', message: 'Invalid group color.' },
@@ -321,7 +302,7 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
             const ids = groupTabs
               .map((tab) => tab.id)
               .filter((id): id is number => typeof id === 'number');
-            if (ids.length > 0) await chrome.tabs.ungroup(toTabIds(ids));
+            if (ids.length > 0) await chrome.tabs.ungroup(asTabIds(ids));
             if (current) {
               await removeManagedGroup(request.groupId);
               const settings = await getSettings();
@@ -340,20 +321,21 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           const ids = groupTabs
             .map((tab) => tab.id)
             .filter((id): id is number => typeof id === 'number');
-          if (ids.length > 0) await chrome.tabs.ungroup(toTabIds(ids));
+          if (ids.length > 0) await chrome.tabs.ungroup(asTabIds(ids));
           return { ok: true, data: null };
         });
       }
       case 'FOCUS_TAB': {
+        let updated: chrome.tabs.Tab | undefined;
         try {
-          await chrome.tabs.update(request.tabId, { active: true });
+          updated = await chrome.tabs.update(request.tabId, { active: true });
         } catch {
           return {
             ok: false,
             error: { code: 'TAB_NOT_FOUND', message: `Tab ${request.tabId} not found.` },
           };
         }
-        await chrome.windows.update(request.windowId, { focused: true });
+        await chrome.windows.update(updated?.windowId ?? request.windowId, { focused: true });
         return { ok: true, data: null };
       }
       case 'GET_AI_STATUS': {
@@ -411,8 +393,9 @@ export async function handleMessage(request: BackgroundRequest): Promise<Backgro
           await groupOpenCategoryWindows(settings);
           return { ok: true, data: { state: 'available' } };
         } catch (error) {
-          if (activeAiDownload === download) activeAiDownload = null;
-          await updateSettings({ ai: { enabled: false } });
+          const wasActive = activeAiDownload === download;
+          if (wasActive) activeAiDownload = null;
+          if (wasActive) await updateSettings({ ai: { enabled: false } });
           const message = download.controller.signal.aborted
             ? 'AI model download cancelled.'
             : error instanceof Error

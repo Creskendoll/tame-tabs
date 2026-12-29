@@ -124,7 +124,7 @@ describe('Options sticky top bar', () => {
     expect(html).toContain('href="#strategy"');
     expect(html).toContain('>Grouping strategy</a>');
     expect(html).not.toContain('Strategy &amp; Parameters');
-    expect(html).toContain('scroll-mt-44');
+    expect(html).toContain('scroll-mt-32');
 
     const headerHtml = html.slice(0, html.indexOf('</header>'));
     expect(headerHtml).not.toContain('cursor-pointer');
@@ -139,24 +139,26 @@ describe('Options sticky top bar', () => {
     );
     expect(strategySectionHtml).toContain('role="group" aria-label="Grouping strategy"');
     const buttons = strategySectionHtml.match(/<button[^>]*>/g) ?? [];
-    const strategyButtons = buttons.filter((button) => button.includes('cursor-pointer'));
+    const strategyButtons = buttons.filter((button) => button.includes('min-h-10'));
     expect(strategyButtons).toHaveLength(3);
     expect(strategyButtons.filter((button) => button.includes('aria-pressed="true"'))).toHaveLength(
       1,
     );
+    expect(
+      strategyButtons.filter((button) => button.includes('btn-soft btn-primary')),
+    ).toHaveLength(1);
     for (const button of strategyButtons) {
-      expect(button).toContain('flex-row');
-      expect(button).toContain('items-center');
-      expect(button).toContain('justify-center');
-      expect(button).toContain('gap-2');
-      expect(button).toContain('text-center');
+      expect(button).toContain('class="btn ');
+      expect(button).toContain('h-auto');
+      expect(button).toContain('py-2');
+      expect(button).not.toContain('cursor-pointer');
     }
     expect(strategySectionHtml).toContain('Subdirectory');
     expect(strategySectionHtml).toContain('Base Domain');
     expect(strategySectionHtml).toContain('Site Category');
 
     const buttonMarkup =
-      strategySectionHtml.match(/<button[^>]*cursor-pointer[^>]*>[\s\S]*?<\/button>/g) ?? [];
+      strategySectionHtml.match(/<button[^>]*min-h-10[^>]*>[\s\S]*?<\/button>/g) ?? [];
     expect(buttonMarkup).toHaveLength(3);
     const icons = new Set<string>();
     for (const markup of buttonMarkup) {

@@ -70,7 +70,9 @@ export function getLocalizedCategoryLabel(
   category: CategoryDefinition,
   locale: SupportedLocale,
 ): string {
-  if (!category.builtIn) return category.customLabel?.trim() || category.id;
+  const customLabel = category.customLabel?.trim();
+  if (customLabel) return customLabel;
+  if (!category.builtIn) return category.id;
   const key = `categories.${category.id}`;
   const translated = translate(locale, key);
   return translated === key ? category.id : translated;

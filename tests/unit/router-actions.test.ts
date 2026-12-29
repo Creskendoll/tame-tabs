@@ -627,6 +627,42 @@ describe('CP3.2 managed group router actions', () => {
     expect(h.updateWindow).toHaveBeenCalledTimes(2);
   });
 
+  it('focuses the tab current window when it moved to another window', async () => {
+    const h = setup({ minTabsPerGroup: 2 });
+    const movedTab = h.addTab({ url: 'https://example.com/a', windowId: 2 });
+
+    const result = await handleMessage({
+      type: 'FOCUS_TAB',
+      tabId: movedTab.id,
+      windowId: 1,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(h.updateTab).toHaveBeenCalledWith(movedTab.id, { active: true });
+    expect(h.updateWindow).toHaveBeenCalledWith(2, { focused: true });
+  });
+
+  it('persists concurrent settings patches without losing either field', async () => {
+    const h = setup({
+      enabled: true,
+      autoGrouping: false,
+      autoPreventDuplicates: false,
+      strategy: 'domain',
+    });
+
+    const [first, second] = await Promise.all([
+      handleMessage({ type: 'UPDATE_SETTINGS', patch: { autoGrouping: true } }),
+      handleMessage({ type: 'UPDATE_SETTINGS', patch: { autoPreventDuplicates: true } }),
+    ]);
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    expect(h.store[SETTINGS_KEY]).toMatchObject({
+      autoGrouping: true,
+      autoPreventDuplicates: true,
+    });
+  });
+
   it('rejects invalid settings patches and leaves persisted settings unchanged', async () => {
     const h = setup({ enabled: true, autoGrouping: false, strategy: 'domain' });
 

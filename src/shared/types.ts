@@ -2,7 +2,6 @@ import { BUILTIN_CATEGORIES } from './categories';
 
 export { BUILTIN_CATEGORIES };
 
-export type ExtensionStatus = 'enabled' | 'disabled';
 export type GroupingStrategy = 'subdirectory' | 'domain' | 'category';
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ColorMode = 'deterministic' | 'round-robin' | 'fixed';

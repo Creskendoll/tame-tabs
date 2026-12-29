@@ -359,9 +359,9 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
   const iconMarkups = new Set<string>();
   for (const card of [subdirectoryCard, domainCard, categoryCard]) {
     await expect(card).toBeVisible();
-    await expect(card).toHaveClass(/cursor-pointer/);
-    await expect(card).toHaveClass(/flex-row/);
-    await expect(card).toHaveClass(/text-center/);
+    await expect(card).toHaveClass(/btn/);
+    await expect(card).toHaveClass(/h-auto/);
+    await expect(card).toHaveCSS('cursor', 'pointer');
     await expect(card).toHaveCSS('flex-direction', 'row');
     await expect(card).toHaveCSS('justify-content', 'center');
     const icon = card.locator('svg[aria-hidden="true"]');
@@ -386,6 +386,7 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
   await expect(header.locator('a[href="#domains"]')).toHaveCount(0);
   await expect(header.locator('a[href="#local-ai"]')).toHaveCount(0);
   await expect(page.getByText('Github • Acme', { exact: true })).toBeVisible();
+  await expect(page.getByText('YouTube', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Example • Api', { exact: true })).toHaveCount(0);
 
   await domainCard.click();
@@ -675,6 +676,65 @@ test('auto-closes duplicate navigations across windows and respects query vs fra
   for (const page of [original, otherQuery, control]) {
     if (!page.isClosed()) await page.close();
   }
+});
+
+test('options layout stays contained in German across strategies and themes', async () => {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1200, height: 1000 });
+  await page.goto(`chrome-extension://${extensionId}/src/options/index.html`);
+  await expect(page.locator('#strategy')).toBeVisible();
+
+  const expectContained = async (label: string) => {
+    const layout = await page.evaluate(() => {
+      const root = document.documentElement;
+      const viewportWidth = window.innerWidth;
+      const controls = [
+        ...document.querySelectorAll<HTMLElement>(
+          'header nav a, header nav button, header nav .btn, #strategy [role="group"] button',
+        ),
+      ];
+      const offenders = controls
+        .filter((element) => {
+          const style = getComputedStyle(element);
+          if (style.display === 'none' || style.visibility === 'hidden') return false;
+          const rect = element.getBoundingClientRect();
+          return (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            (rect.left < -0.5 || rect.right > viewportWidth + 0.5)
+          );
+        })
+        .map((element) => (element.textContent ?? '').trim());
+      return { overflow: root.scrollWidth - root.clientWidth, offenders };
+    });
+    expect(layout.overflow, `${label} horizontal overflow`).toBeLessThanOrEqual(0);
+    expect(layout.offenders, `${label} clipped controls`).toEqual([]);
+  };
+
+  for (const width of [1200, 768]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const strategy of ['category', 'subdirectory'] as const) {
+      for (const theme of ['light', 'dark'] as const) {
+        await sendMessage(page, {
+          type: 'UPDATE_SETTINGS',
+          patch: { locale: 'de', strategy, theme },
+        });
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-theme',
+          theme === 'light' ? 'cupcake' : 'dim',
+        );
+        await expect(page.locator('#strategy')).toBeVisible();
+        await expectComfortaaLoaded(page);
+        await expectContained(`options ${width}px ${strategy} ${theme}`);
+      }
+    }
+  }
+
+  await sendMessage(page, {
+    type: 'UPDATE_SETTINGS',
+    patch: { locale: 'en-US', strategy: 'subdirectory', theme: 'system' },
+  });
+  await page.close();
 });
 
 test('popup tab group management works end-to-end for managed and user-created groups', async () => {

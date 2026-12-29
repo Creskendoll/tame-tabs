@@ -138,7 +138,6 @@ function buildClassificationPrompt(input: CategoryAiInput): string {
     `Domain: ${input.domain}`,
     `Title: ${input.title || '(none)'}`,
   ];
-  if (input.description) lines.push(`Description: ${input.description}`);
   lines.push(
     '',
     'Reply with only one valid category ID from the list above, or "none" if no category fits. Do not include explanations or extra text.',
@@ -282,11 +281,10 @@ export class ChromeBuiltinAiProvider implements CategoryAiProvider {
     if (input.categories.length === 0) return null;
 
     const timeoutMs = options?.timeoutMs ?? DEFAULT_CLASSIFY_TIMEOUT_MS;
-    const create = api.create;
     let session: LanguageModelSession | undefined;
     let timedOut = false;
     try {
-      const created = Promise.resolve().then(() => create({}));
+      const created = Promise.resolve().then(() => api.create!({}));
       created.then(
         (value) => {
           if (timedOut) void destroySession(value);

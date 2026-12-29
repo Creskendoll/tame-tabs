@@ -14,7 +14,7 @@ import {
   type PlannedGroup,
   type StrategyTab,
 } from '../types';
-import { parseTabUrl, type ParsedTabUrl } from '../url';
+import { decodePathSegment, parseTabUrl, type ParsedTabUrl } from '../url';
 
 export interface SubdirectoryStrategyOptions {
   minTabsPerGroup: number;
@@ -55,14 +55,6 @@ export interface ResolvedSubdirectoryPaths {
   pathFirst: string;
   pathLast: string;
   pathFull: string;
-}
-
-function decodePathSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
 }
 
 function formatPathSlice(

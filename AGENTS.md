@@ -12,7 +12,7 @@ Chrome Manifest V3 extension built with React + TypeScript, Tailwind CSS v4 + Da
 - **Format:** `pnpm run format` / `pnpm run format:check`
 - **Typecheck:** `pnpm run typecheck`
 - **Test:** `pnpm run test`
-- **Screenshots:** `pnpm run screenshots` (placeholder until CP6.3)
+- **Screenshots:** `pnpm run screenshots`
 - **Load unpacked:** open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and select `dist/`.
 
 `.npmrc` enforces `ignore-scripts=true`; never add dependencies outside `docs/dependencies.md`.

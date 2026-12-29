@@ -1,17 +1,9 @@
 import type { AiCacheEntry } from '../../shared/types';
+import { createSerialQueue } from '../storage';
 
 export const AI_CACHE_KEY = 'tt_ai_cache';
 
-let mutationQueue: Promise<unknown> = Promise.resolve();
-
-function serializeMutation<T>(task: () => Promise<T>): Promise<T> {
-  const run = mutationQueue.then(task, task);
-  mutationQueue = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
-}
+const serializeMutation = createSerialQueue();
 
 export function normalizeCacheDomain(domain: string): string {
   return domain.trim().toLowerCase().replace(/\.$/, '');

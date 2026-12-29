@@ -1,21 +1,12 @@
-import {
-  CHROME_GROUP_COLORS,
-  type CategoryDefinition,
-  type ChromeGroupColor,
-  type ColorMode,
-} from './types';
+import { CHROME_GROUP_COLORS, type ChromeGroupColor, type ColorMode } from './types';
 
 export interface AssignGroupColorOptions {
   fixedColor?: ChromeGroupColor;
   existingColors?: ChromeGroupColor[];
-  usedColors?: ChromeGroupColor[];
-  windowColors?: ChromeGroupColor[];
   categoryColor?: ChromeGroupColor;
-  preferredColor?: ChromeGroupColor;
-  category?: Partial<CategoryDefinition>;
 }
 
-function isChromeGroupColor(value: unknown): value is ChromeGroupColor {
+export function isChromeGroupColor(value: unknown): value is ChromeGroupColor {
   return typeof value === 'string' && (CHROME_GROUP_COLORS as readonly string[]).includes(value);
 }
 
@@ -38,12 +29,12 @@ export function assignGroupColor(
   }
 
   if (mode === 'deterministic') {
-    const preferred = options.category?.color ?? options.categoryColor ?? options.preferredColor;
+    const preferred = options.categoryColor;
     if (isChromeGroupColor(preferred)) return preferred;
     return CHROME_GROUP_COLORS[fnv1a32(groupKey) % CHROME_GROUP_COLORS.length]!;
   }
 
-  const used = options.existingColors ?? options.usedColors ?? options.windowColors ?? [];
+  const used = options.existingColors ?? [];
   const counts = new Map<ChromeGroupColor, number>(CHROME_GROUP_COLORS.map((color) => [color, 0]));
   for (const color of used) {
     if (counts.has(color)) counts.set(color, (counts.get(color) ?? 0) + 1);

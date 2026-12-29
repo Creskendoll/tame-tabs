@@ -120,7 +120,7 @@ export function withWindowLock<T>(windowId: number, task: () => Promise<T>): Pro
   return next;
 }
 
-function asTabIds(ids: number[]): number | [number, ...number[]] {
+export function asTabIds(ids: number[]): number | [number, ...number[]] {
   return ids.length === 1 ? ids[0]! : (ids as [number, ...number[]]);
 }
 
@@ -192,6 +192,32 @@ function pickGroupColor(
     existingColors,
     categoryColor: category?.color,
   });
+}
+
+async function syncManagedGroup(
+  existing: ManagedGroupRecord,
+  planned: Pick<PlannedGroup, 'groupKey' | 'categoryId' | 'title'>,
+  live: chrome.tabGroups.TabGroup | undefined,
+  settings: ExtensionSettings,
+  colorsExcluding: (groupId?: number) => ChromeGroupColor[],
+  colorByGroupId: Map<number, ChromeGroupColor>,
+): Promise<void> {
+  const color = pickGroupColor(planned, settings, colorsExcluding(existing.groupId));
+  const effectiveColor = existing.customColor && live ? (live.color as ChromeGroupColor) : color;
+  const updates: { title?: string; color?: ChromeGroupColor } = {};
+  if (!existing.customTitle && (!live || (live.title ?? '') !== planned.title)) {
+    updates.title = planned.title;
+  }
+  if (!existing.customColor && (!live || (live.color ?? '') !== color)) {
+    updates.color = color;
+  }
+  if (updates.title !== undefined || updates.color !== undefined) {
+    await chrome.tabGroups.update(existing.groupId, updates);
+  }
+  if (existing.defaultTitle !== planned.title) {
+    await updateManagedGroup(existing.groupId, { defaultTitle: planned.title });
+  }
+  colorByGroupId.set(existing.groupId, effectiveColor);
 }
 
 function buildPlanTabs(
@@ -298,23 +324,7 @@ async function applyPlanToWindow(
           await chrome.tabs.group({ groupId: existing.groupId, tabIds: asTabIds(toAdd) });
         }
         const live = liveById.get(existing.groupId);
-        const color = pickGroupColor(group, settings, colorsExcluding(existing.groupId));
-        const effectiveColor =
-          existing.customColor && live ? (live.color as ChromeGroupColor) : color;
-        const updates: { title?: string; color?: ChromeGroupColor } = {};
-        if (!existing.customTitle && (!live || (live.title ?? '') !== group.title)) {
-          updates.title = group.title;
-        }
-        if (!existing.customColor && (!live || (live.color ?? '') !== color)) {
-          updates.color = color;
-        }
-        if (updates.title !== undefined || updates.color !== undefined) {
-          await chrome.tabGroups.update(existing.groupId, updates);
-        }
-        if (existing.defaultTitle !== group.title) {
-          await updateManagedGroup(existing.groupId, { defaultTitle: group.title });
-        }
-        colorByGroupId.set(existing.groupId, effectiveColor);
+        await syncManagedGroup(existing, group, live, settings, colorsExcluding, colorByGroupId);
       } else {
         const color = pickGroupColor(group, settings, colorsExcluding());
         const newGroupId = await chrome.tabs.group({
@@ -353,14 +363,22 @@ async function applyPlanToWindow(
       (tabId) => !desiredTabIds.has(tabId),
     );
     if (extraTabs.length > 0) {
-      await chrome.tabs.ungroup(asTabIds(extraTabs));
+      try {
+        await chrome.tabs.ungroup(asTabIds(extraTabs));
+      } catch (error) {
+        if (!isClosedTabOrGroupError(error)) throw error;
+      }
     }
   }
 
   for (const record of extraRecords) {
     const remaining = tabIdsByGroupId.get(record.groupId) ?? [];
     if (remaining.length > 0) {
-      await chrome.tabs.ungroup(asTabIds(remaining));
+      try {
+        await chrome.tabs.ungroup(asTabIds(remaining));
+      } catch (error) {
+        if (!isClosedTabOrGroupError(error)) throw error;
+      }
     }
     await removeManagedGroup(record.groupId);
   }
@@ -665,7 +683,11 @@ export async function dissolveSmallManagedGroups(
       continue;
     }
     if (memberIds.length < minTabsPerGroup) {
-      await chrome.tabs.ungroup(asTabIds(memberIds));
+      try {
+        await chrome.tabs.ungroup(asTabIds(memberIds));
+      } catch (error) {
+        if (!isClosedTabOrGroupError(error)) throw error;
+      }
       await removeManagedGroup(record.groupId);
       removedStrategies.push(record.strategy);
       continue;
@@ -715,8 +737,19 @@ export function handleTabNavigation(windowId: number, tabId: number): Promise<vo
 
     if (inManagedGroup) {
       if (newKey === currentRecord.groupKey) return;
-      await chrome.tabs.ungroup(asTabIds([tab.id]));
-      await dissolveSmallManagedGroups(windowId, settings.minTabsPerGroup, [currentRecord.groupId]);
+      try {
+        await chrome.tabs.ungroup(asTabIds([tab.id]));
+      } catch (error) {
+        if (!isClosedTabOrGroupError(error)) throw error;
+        return;
+      }
+      try {
+        await dissolveSmallManagedGroups(windowId, settings.minTabsPerGroup, [
+          currentRecord.groupId,
+        ]);
+      } catch (error) {
+        if (!isClosedTabOrGroupError(error)) throw error;
+      }
     }
 
     if (!plannedGroup || newKey === null) return;
@@ -727,9 +760,13 @@ export function handleTabNavigation(windowId: number, tabId: number): Promise<vo
         record.windowId === windowId && record.groupKey === newKey && liveIds.has(record.groupId),
     );
     if (existingRecord) {
-      await chrome.tabs.group({ groupId: existingRecord.groupId, tabIds: tab.id });
-      if (strategyTemplateHasCount(settings, existingRecord.strategy)) {
-        await refreshWindowManagedTitlesLocked(windowId, settings);
+      try {
+        await chrome.tabs.group({ groupId: existingRecord.groupId, tabIds: tab.id });
+        if (strategyTemplateHasCount(settings, existingRecord.strategy)) {
+          await refreshWindowManagedTitlesLocked(windowId, settings);
+        }
+      } catch (error) {
+        if (!isClosedTabOrGroupError(error)) throw error;
       }
       return;
     }
@@ -772,42 +809,38 @@ export function handleTabNavigation(windowId: number, tabId: number): Promise<vo
       );
       if (!existing) continue;
       const live = liveById.get(existing.groupId);
-      const color = pickGroupColor(planned, settings, colorsExcluding(existing.groupId));
-      const effectiveColor =
-        existing.customColor && live ? (live.color as ChromeGroupColor) : color;
-      const updates: { title?: string; color?: ChromeGroupColor } = {};
-      if (!existing.customTitle && (!live || (live.title ?? '') !== planned.title)) {
-        updates.title = planned.title;
+      try {
+        await syncManagedGroup(existing, planned, live, settings, colorsExcluding, colorByGroupId);
+      } catch (error) {
+        if (!isClosedTabOrGroupError(error)) throw error;
       }
-      if (!existing.customColor && (!live || (live.color ?? '') !== color)) {
-        updates.color = color;
-      }
-      if (updates.title !== undefined || updates.color !== undefined) {
-        await chrome.tabGroups.update(existing.groupId, updates);
-      }
-      if (existing.defaultTitle !== planned.title) {
-        await updateManagedGroup(existing.groupId, { defaultTitle: planned.title });
-      }
-      colorByGroupId.set(existing.groupId, effectiveColor);
     }
 
-    const color = pickGroupColor(plannedGroup, settings, colorsExcluding());
-    const newGroupId = await chrome.tabs.group({
-      tabIds: asTabIds(groupTabIds),
-      createProperties: { windowId },
-    });
-    await registerManagedGroup({
-      groupId: newGroupId,
-      windowId,
-      groupKey: newKey,
-      strategy: plannedGroup.strategy ?? settings.strategy,
-      createdAt: Date.now(),
-      defaultTitle: plannedGroup.title,
-    });
-    await chrome.tabGroups.update(newGroupId, { title: plannedGroup.title, color });
+    try {
+      const color = pickGroupColor(plannedGroup, settings, colorsExcluding());
+      const newGroupId = await chrome.tabs.group({
+        tabIds: asTabIds(groupTabIds),
+        createProperties: { windowId },
+      });
+      await registerManagedGroup({
+        groupId: newGroupId,
+        windowId,
+        groupKey: newKey,
+        strategy: plannedGroup.strategy ?? settings.strategy,
+        createdAt: Date.now(),
+        defaultTitle: plannedGroup.title,
+      });
+      await chrome.tabGroups.update(newGroupId, { title: plannedGroup.title, color });
+    } catch (error) {
+      if (!isClosedTabOrGroupError(error)) throw error;
+    }
 
     if (sourceGroupIds.size > 0) {
-      await dissolveSmallManagedGroups(windowId, settings.minTabsPerGroup, [...sourceGroupIds]);
+      try {
+        await dissolveSmallManagedGroups(windowId, settings.minTabsPerGroup, [...sourceGroupIds]);
+      } catch (error) {
+        if (!isClosedTabOrGroupError(error)) throw error;
+      }
     }
   });
 }

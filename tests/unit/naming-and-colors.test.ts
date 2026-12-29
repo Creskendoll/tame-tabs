@@ -243,11 +243,9 @@ describe('Chrome 9-color assignment', () => {
   });
 
   it('honors CategoryDefinition color in deterministic mode when set', () => {
-    expect(
-      assignGroupColor('cat:development', 'deterministic', {
-        category: { color: 'purple' },
-      }),
-    ).toBe('purple');
+    expect(assignGroupColor('cat:development', 'deterministic', { categoryColor: 'purple' })).toBe(
+      'purple',
+    );
     expect(assignGroupColor('cat:development', 'deterministic', { categoryColor: 'pink' })).toBe(
       'pink',
     );

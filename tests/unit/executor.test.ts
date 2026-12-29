@@ -738,6 +738,60 @@ describe('managed group lifecycle hardening', () => {
     expect(h.managedRecords()['900']).toBeUndefined();
   });
 
+  it('continues ungroup cleanup when one obsolete group hits a closed-tab error', async () => {
+    const h = setup(
+      { strategy: 'domain', minTabsPerGroup: 3 },
+      {
+        '300': {
+          groupId: 300,
+          windowId: 1,
+          groupKey: 'domain:old-one.example',
+          strategy: 'domain',
+          createdAt: 1,
+        },
+        '301': {
+          groupId: 301,
+          windowId: 1,
+          groupKey: 'domain:old-two.example',
+          strategy: 'domain',
+          createdAt: 2,
+        },
+      },
+    );
+    h.addGroup({ id: 300, title: 'Old one' });
+    h.addGroup({ id: 301, title: 'Old two' });
+    h.addTab({ url: 'https://old-one.example/a', groupId: 300 });
+    h.addTab({ url: 'https://old-one.example/b', groupId: 300 });
+    const otherA = h.addTab({ url: 'https://old-two.example/a', groupId: 301 });
+    const otherB = h.addTab({ url: 'https://old-two.example/b', groupId: 301 });
+    const baseUngroup = h.chrome.tabs.ungroup.getMockImplementation()!;
+    let failed = false;
+    h.chrome.tabs.ungroup.mockImplementation(async (tabIds) => {
+      if (!failed) {
+        failed = true;
+        throw new Error('No tab with id: 1');
+      }
+      return baseUngroup(tabIds);
+    });
+
+    const result = await handleMessage({ type: 'GROUP_NOW', windowId: 1 });
+
+    expect(result.ok).toBe(true);
+    expect(h.getTab(otherA.id)?.groupId).toBe(-1);
+    expect(h.getTab(otherB.id)?.groupId).toBe(-1);
+    expect(h.managedRecords()).toEqual({});
+  });
+
+  it('does not throw when a tab closes during auto-grouping navigation', async () => {
+    const h = setup({ strategy: 'domain', autoGrouping: true, minTabsPerGroup: 2 });
+    h.addTab({ url: 'https://example.com/a' });
+    const closing = h.addTab({ url: 'https://example.com/b' });
+    h.groupTabs.mockRejectedValueOnce(new Error(`No tab with id: ${closing.id}`));
+
+    await expect(handleTabNavigation(1, closing.id)).resolves.toBeUndefined();
+    expect(h.managedRecords()).toEqual({});
+  });
+
   it('splits nested subdirectory paths out of another managed group and dissolves the source', async () => {
     const h = setup(
       { strategy: 'subdirectory', autoGrouping: true, minTabsPerGroup: 2 },

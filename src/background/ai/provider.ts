@@ -3,7 +3,6 @@ import type { AiAvailabilityStatus } from '../../shared/messages';
 export interface CategoryAiInput {
   domain: string;
   title: string;
-  description?: string;
   categories: Array<{ id: string; label: string }>;
 }
 

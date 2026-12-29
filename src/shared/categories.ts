@@ -5,7 +5,7 @@ import type {
   DomainCategoryRule,
   TabSignals,
 } from './types';
-import { parseTabUrl } from './url';
+import { decodePathSegment, parseTabUrl } from './url';
 
 export const BUILTIN_CATEGORIES: CategoryDefinition[] = [
   { id: 'productivity', builtIn: true, color: 'blue' },
@@ -109,14 +109,6 @@ export function deleteCustomCategory(
       entry.categoryId === categoryId ? { ...entry, categoryId: null } : { ...entry };
   }
   return { categories: nextCategories, domainRules: nextDomainRules, aiCache: nextAiCache };
-}
-
-function decodePathSegment(segment: string): string {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
 }
 
 export function extractPathTokens(pathname: string): string[] {

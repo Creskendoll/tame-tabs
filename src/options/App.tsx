@@ -54,7 +54,7 @@ export default function App() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-6 px-6 py-6 [&>section]:scroll-mt-44">
+      <main className="mx-auto max-w-5xl space-y-8 p-4 sm:p-8 [&>section]:scroll-mt-32">
         <StrategySection />
         <NamingTemplatesSection />
         {showCategoryOnly ? <DomainRulesSection /> : null}

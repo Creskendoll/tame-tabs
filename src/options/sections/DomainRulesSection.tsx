@@ -235,7 +235,7 @@ export default function DomainRulesSection() {
                   <tr key={`${rule.domain}-${index}`}>
                     <td>
                       <DraftInput
-                        className="input input-bordered input-xs w-44"
+                        className="input input-xs w-44"
                         ariaLabel={t('domains.ruleDomainAria')}
                         value={rule.domain}
                         commit={(raw) => commitRuleDomain(index, raw)}
@@ -243,7 +243,7 @@ export default function DomainRulesSection() {
                     </td>
                     <td>
                       <select
-                        className="select select-bordered select-xs"
+                        className="select select-xs"
                         aria-label={t('domains.ruleCategoryAria')}
                         value={rule.categoryId}
                         onChange={(event) => updateRule(index, { categoryId: event.target.value })}
@@ -293,7 +293,7 @@ export default function DomainRulesSection() {
             <span className="text-xs font-medium opacity-70">{t('domains.domain')}</span>
             <input
               type="text"
-              className="input input-bordered input-sm w-56"
+              className="input input-sm w-56"
               placeholder="github.com"
               aria-label={t('domains.newRuleDomainAria')}
               value={domainInput}
@@ -303,7 +303,7 @@ export default function DomainRulesSection() {
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium opacity-70">{t('domains.category')}</span>
             <select
-              className="select select-bordered select-sm"
+              className="select select-sm"
               aria-label={t('domains.newRuleCategoryAria')}
               value={ruleCategoryId}
               onChange={(event) => setRuleCategoryId(event.target.value)}
@@ -315,7 +315,7 @@ export default function DomainRulesSection() {
               ))}
             </select>
           </label>
-          <label className="flex cursor-pointer items-center gap-2 pb-2 text-sm">
+          <label className="flex items-center gap-2 pb-2 text-sm">
             <input
               type="checkbox"
               className="toggle toggle-sm"
@@ -329,7 +329,7 @@ export default function DomainRulesSection() {
           </button>
         </form>
 
-        <div className="space-y-3 rounded-box border border-base-300 p-4">
+        <div className="space-y-4 rounded-box border border-base-300 p-4">
           <div>
             <h3 className="font-medium">{t('domains.customCategories')}</h3>
             <p className="text-xs opacity-60">{t('domains.customCategoriesDescription')}</p>
@@ -357,7 +357,7 @@ export default function DomainRulesSection() {
                           <span className="font-medium">{categoryLabel(category)}</span>
                         ) : (
                           <DraftInput
-                            className="input input-bordered input-xs w-44"
+                            className="input input-xs w-44"
                             ariaLabel={t('domains.customCategoryLabelAria')}
                             value={category.customLabel ?? ''}
                             commit={(raw) => commitCategoryLabel(category.id, raw)}
@@ -420,7 +420,7 @@ export default function DomainRulesSection() {
               <span className="text-xs font-medium opacity-70">{t('domains.newCategory')}</span>
               <input
                 type="text"
-                className="input input-bordered input-sm w-56"
+                className="input input-sm w-56"
                 placeholder={t('domains.newCategoryPlaceholder')}
                 aria-label={t('domains.newCategoryLabelAria')}
                 value={newCategoryLabel}

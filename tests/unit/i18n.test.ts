@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_CATEGORIES } from '../../src/shared/categories';
+import { BUILTIN_CATEGORIES, getCategoryLabel } from '../../src/shared/categories';
 import { normalizeSettings } from '../../src/background/storage';
 import {
   LOCALE_NATIVE_NAMES,
@@ -143,6 +143,16 @@ describe('CP6.1 localized category labels', () => {
     expect(getLocalizedCategoryLabel({ id: 'custom-empty', builtIn: false }, 'de')).toBe(
       'custom-empty',
     );
+  });
+
+  it('honors customLabel on built-in categories consistently in both label helpers', () => {
+    const development: CategoryDefinition = {
+      id: 'development',
+      builtIn: true,
+      customLabel: '  Engineering  ',
+    };
+    expect(getCategoryLabel(development)).toBe('Engineering');
+    expect(getLocalizedCategoryLabel(development, 'de')).toBe('Engineering');
   });
 
   it('uses localized German category names for Chrome group titles', () => {

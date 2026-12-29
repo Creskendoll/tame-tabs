@@ -7,18 +7,9 @@ import {
   planDeduplication,
 } from '../shared/duplicates';
 import { resolveWindowId } from './executor';
-import { getSettings } from './storage';
+import { createSerialQueue, getSettings } from './storage';
 
-let duplicateLock: Promise<unknown> = Promise.resolve();
-
-export function withDuplicateLock<T>(task: () => Promise<T>): Promise<T> {
-  const next = duplicateLock.then(task, task);
-  duplicateLock = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
+export const withDuplicateLock = createSerialQueue();
 
 export function handleDuplicateNavigation(tabId: number): Promise<boolean> {
   return withDuplicateLock(async () => {

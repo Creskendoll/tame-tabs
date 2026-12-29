@@ -185,7 +185,7 @@ export default function GroupedTabsSection({
             {snapshot.groups.length === 0 ? (
               <p className="text-sm opacity-70">{t('grouped.noGroups')}</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {snapshot.groups.map((group) => {
                   const managed = group.managedByTameTabs;
                   const draft = titles[group.groupId];
@@ -193,7 +193,7 @@ export default function GroupedTabsSection({
                     draft && draft.baseTitle === group.title ? draft.value : group.title;
                   const showReset = managed && shouldShowReset(displayedTitle, group.defaultTitle);
                   return (
-                    <article key={group.groupId} className="rounded-box border border-base-300 p-3">
+                    <article key={group.groupId} className="rounded-box border border-base-300 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <ColorPicker
@@ -212,7 +212,7 @@ export default function GroupedTabsSection({
                           <div className="flex items-center gap-2">
                             <input
                               type="text"
-                              className="input input-bordered input-xs w-48"
+                              className="input input-xs w-48"
                               aria-label={t('grouped.groupTitleAria')}
                               value={displayedTitle}
                               onFocus={() => {
@@ -269,11 +269,11 @@ export default function GroupedTabsSection({
                         </div>
                       </div>
 
-                      <ul className="mt-3 space-y-1">
+                      <ul className="mt-4 space-y-2">
                         {group.tabs.map((tab) => (
                           <li
                             key={tab.tabId}
-                            className="flex items-center justify-between gap-2 rounded px-2 py-1 hover:bg-base-200"
+                            className="flex items-center justify-between gap-2 rounded p-2 hover:bg-base-200"
                           >
                             <button
                               type="button"

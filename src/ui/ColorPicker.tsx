@@ -17,7 +17,7 @@ export const CHROME_COLOR_HEX: Record<ChromeGroupColor, string> = {
 const PALETTE_WIDTH = 106;
 const PALETTE_HEIGHT = 106;
 const VIEWPORT_EDGE = 8;
-const TRIGGER_GAP = 4;
+const TRIGGER_GAP = 8;
 
 interface ColorPickerProps {
   value: ChromeGroupColor;
@@ -37,7 +37,7 @@ interface ColorPickerPaletteProps {
 export function ColorPickerPalette({
   value,
   onChange,
-  className = 'absolute top-full left-0 z-20 mt-1',
+  className = '',
   style,
 }: ColorPickerPaletteProps) {
   const { t } = useI18n();
@@ -46,7 +46,7 @@ export function ColorPickerPalette({
       role="group"
       aria-label={t('color.choose')}
       style={style}
-      className={`${className ? `${className} ` : ''}grid w-max grid-cols-3 gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg`}
+      className={`dropdown-content mt-2 grid w-max grid-cols-3 gap-2 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg ${className}`}
     >
       {CHROME_GROUP_COLORS.map((color) => (
         <button
@@ -73,9 +73,10 @@ function palettePosition(trigger: HTMLButtonElement | null): { top: number; left
   const rect = trigger.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0 && rect.top === 0 && rect.left === 0) return null;
   const flipAbove = rect.bottom + TRIGGER_GAP + PALETTE_HEIGHT > window.innerHeight;
+  // mt-2 contributes an 8px top margin, so offset the computed top when flipping above.
   const top = flipAbove
-    ? Math.max(VIEWPORT_EDGE, rect.top - TRIGGER_GAP - PALETTE_HEIGHT)
-    : rect.bottom + TRIGGER_GAP;
+    ? Math.max(VIEWPORT_EDGE, rect.top - PALETTE_HEIGHT - TRIGGER_GAP * 2)
+    : rect.bottom;
   const maxLeft = Math.max(VIEWPORT_EDGE, window.innerWidth - PALETTE_WIDTH - VIEWPORT_EDGE);
   const left = Math.min(Math.max(VIEWPORT_EDGE, rect.left), maxLeft);
   return { top, left };
@@ -132,7 +133,10 @@ export function ColorPicker({
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative inline-block">
+    <div
+      ref={rootRef}
+      className={`dropdown dropdown-bottom dropdown-start ${open ? 'dropdown-open' : ''}`}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -162,7 +166,7 @@ export function ColorPicker({
             onChange(color);
             setOpen(false);
           }}
-          className={position ? '' : 'absolute top-full left-0 z-20 mt-1'}
+          className={position ? '' : 'left-0'}
           style={
             position
               ? { position: 'fixed', top: position.top, left: position.left, zIndex: 50 }
