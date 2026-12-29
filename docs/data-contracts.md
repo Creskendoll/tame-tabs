@@ -57,7 +57,7 @@ export interface DomainCategoryRule {
 }
 
 export interface NamingTemplates {
-  /** Default: "{domain}{sep}{pathSegment}" (falls back to "{domain}" for root-only groups) */
+  /** Default: "{domain}{sep}{path:first}" (falls back to "{domain}" for root-only groups) */
   subdirectory: string;
   /** Default: "{domain}" (auto-switches to "{domain}.{tld}" on same-window TLD collision) */
   domain: string;
@@ -110,7 +110,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   colorMode: 'deterministic',
   fixedColor: 'blue',
   naming: {
-    subdirectory: '{domain}{sep}{pathSegment}',
+    subdirectory: '{domain}{sep}{path:first}',
     domain: '{domain}',
     category: '{category}',
     separator: ' • ',
@@ -257,10 +257,13 @@ export type ErrorCode =
 | `{domain}` | Capitalized registrable domain label without TLD | `Example` |
 | `{tld}` | Public suffix / TLD (lowercase) | `co.uk` |
 | `{subdomain}` | Subdomain prefix (lowercase, empty string if none) | `docs` |
-| `{pathSegment}` | Capitalized deepest common path segment (empty if root) | `Api` |
+| `{path:first}` | Capitalized left-most common path segment, disambiguated by skipping shared prefixes (empty if root) | `Api` |
+| `{path:last}` | Capitalized deepest common path segment, disambiguated by ancestor pruning (empty if root) | `V2` |
+| `{path:full}` | All capitalized common path segments joined by `{sep}` (empty if root) | `Api • V2` |
+| `{pathSegment}` | Legacy alias for `{path:first}` (migrated to `{path:first}` on settings read) | `Api` |
 | `{category}` | Localized category label (or custom label) | `Development` |
 | `{count}` | Number of tabs in the group | `3` |
 | `{sep}` | Configured `naming.separator` (omitted cleanly if adjacent token is empty) | ` • ` |
 
 ### Empty-Token Separator Cleanup Rule
-When `{sep}` is immediately preceded or followed by an empty token (e.g., `{domain}{sep}{pathSegment}` when `pathSegment` is `""`), `{sep}` MUST be collapsed/stripped and leading/trailing whitespace trimmed so `"Example • "` becomes `"Example"`.
+When `{sep}` is immediately preceded or followed by an empty token (e.g., `{domain}{sep}{path:first}` when `pathFirst` is `""`), `{sep}` MUST be collapsed/stripped and leading/trailing whitespace trimmed so `"Example • "` becomes `"Example"`.

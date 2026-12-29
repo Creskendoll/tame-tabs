@@ -51,12 +51,167 @@ export interface SubdirectoryPathInput {
   pathSegments: string[];
 }
 
+export interface ResolvedSubdirectoryPaths {
+  pathFirst: string;
+  pathLast: string;
+  pathFull: string;
+}
+
 function decodePathSegment(segment: string): string {
   try {
     return decodeURIComponent(segment);
   } catch {
     return segment;
   }
+}
+
+function formatPathSlice(
+  pathSegments: string[],
+  start: number,
+  end: number,
+  separator: string,
+): string {
+  return pathSegments
+    .slice(start, end + 1)
+    .map((segment) => capitalize(decodePathSegment(segment)))
+    .join(separator);
+}
+
+function groupByWindow(
+  items: SubdirectoryPathInput[],
+  indices: number[],
+  windows: Map<number, { start: number; end: number }>,
+): Map<string, number[]> {
+  const groups = new Map<string, number[]>();
+  for (const index of indices) {
+    const window = windows.get(index)!;
+    const key = items[index]!.pathSegments.slice(window.start, window.end + 1).join('\u0000');
+    const group = groups.get(key);
+    if (group) group.push(index);
+    else groups.set(key, [index]);
+  }
+  return groups;
+}
+
+export function resolveFirstPathSegments(
+  items: SubdirectoryPathInput[],
+  separator: string,
+): string[] {
+  const result = items.map(() => '');
+  const indicesByDomain = new Map<string, number[]>();
+  items.forEach((item, index) => {
+    if (item.pathSegments.length === 0) return;
+    const indices = indicesByDomain.get(item.domainKey);
+    if (indices) indices.push(index);
+    else indicesByDomain.set(item.domainKey, [index]);
+  });
+
+  for (const domainIndices of indicesByDomain.values()) {
+    const windows = new Map<number, { start: number; end: number }>();
+    const buckets = new Map<string, number[]>();
+    for (const index of domainIndices) {
+      const first = items[index]!.pathSegments[0]!;
+      const bucket = buckets.get(first);
+      if (bucket) bucket.push(index);
+      else buckets.set(first, [index]);
+    }
+
+    for (const bucket of buckets.values()) {
+      if (bucket.length === 1) {
+        windows.set(bucket[0]!, { start: 0, end: 0 });
+        continue;
+      }
+
+      const reference = items[bucket[0]!]!.pathSegments;
+      const minLength = Math.min(...bucket.map((index) => items[index]!.pathSegments.length));
+      let lcpLen = 0;
+      while (
+        lcpLen < minLength &&
+        bucket.every((index) => items[index]!.pathSegments[lcpLen] === reference[lcpLen])
+      ) {
+        lcpLen += 1;
+      }
+      for (const index of bucket) {
+        const length = items[index]!.pathSegments.length;
+        windows.set(
+          index,
+          length === lcpLen
+            ? { start: lcpLen - 1, end: lcpLen - 1 }
+            : { start: lcpLen, end: lcpLen },
+        );
+      }
+
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const colliding of groupByWindow(items, bucket, windows).values()) {
+          if (colliding.length < 2) continue;
+          for (const index of colliding) {
+            const window = windows.get(index)!;
+            if (window.end + 1 < items[index]!.pathSegments.length) {
+              window.end += 1;
+              changed = true;
+            } else if (window.start > 0) {
+              window.start -= 1;
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const colliding of groupByWindow(items, domainIndices, windows).values()) {
+        if (colliding.length < 2) continue;
+        for (const index of colliding) {
+          const window = windows.get(index)!;
+          if (window.start > 0) {
+            window.start -= 1;
+            changed = true;
+          }
+        }
+      }
+    }
+
+    for (const index of domainIndices) {
+      const window = windows.get(index)!;
+      result[index] = formatPathSlice(
+        items[index]!.pathSegments,
+        window.start,
+        window.end,
+        separator,
+      );
+    }
+  }
+
+  return result;
+}
+
+export function resolveFullPathSegments(
+  items: SubdirectoryPathInput[],
+  separator: string,
+): string[] {
+  return items.map((item) =>
+    item.pathSegments.length === 0
+      ? ''
+      : item.pathSegments.map((segment) => capitalize(decodePathSegment(segment))).join(separator),
+  );
+}
+
+export function resolveSubdirectoryPaths(
+  items: SubdirectoryPathInput[],
+  separator: string,
+): ResolvedSubdirectoryPaths[] {
+  const first = resolveFirstPathSegments(items, separator);
+  const last = resolveSubdirectoryPathSegments(items, separator);
+  const full = resolveFullPathSegments(items, separator);
+  return items.map((_, index) => ({
+    pathFirst: first[index] ?? '',
+    pathLast: last[index] ?? '',
+    pathFull: full[index] ?? '',
+  }));
 }
 
 export function resolveSubdirectoryPathSegments(
@@ -211,7 +366,7 @@ export function planSubdirectoryGroups(
         pending.map((item) => ({ domain: item.domainLabel, subdomain: item.subdomain })),
       )
     : new Set<string>();
-  const resolvedPathSegments = resolveSubdirectoryPathSegments(
+  const resolvedPaths = resolveSubdirectoryPaths(
     pending.map((item) => ({ domainKey: item.domainKey, pathSegments: item.pathSegments })),
     separator,
   );
@@ -229,14 +384,17 @@ export function planSubdirectoryGroups(
       template,
       subdomainCollidingDomains,
     );
-    const pathSegment = resolvedPathSegments[index] ?? '';
+    const paths = resolvedPaths[index] ?? { pathFirst: '', pathLast: '', pathFull: '' };
+    const pathSegment = paths.pathFirst;
     const title = formatGroupName(
       template,
       {
         domain,
         tld: item.tld,
         subdomain: item.subdomain,
-        pathSegment,
+        pathFirst: paths.pathFirst,
+        pathLast: paths.pathLast,
+        pathFull: paths.pathFull,
         category: '',
         count: item.tabIds.length,
       },

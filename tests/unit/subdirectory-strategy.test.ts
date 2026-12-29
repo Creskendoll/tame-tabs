@@ -51,10 +51,32 @@ describe('Subdirectory grouping strategy', () => {
     });
     expect(byKey(plan.groups, 'subdir:asd.com/bar/baz')).toMatchObject({
       tabIds: [8, 9],
-      title: 'Asd • Baz',
-      pathSegment: 'Baz',
+      title: 'Asd • Bar',
+      pathSegment: 'Bar',
     });
     expect(plan.ungroupedTabIds).toEqual([1, 5]);
+  });
+
+  it('preserves deepest segment naming with "{domain}{sep}{path:last}"', () => {
+    const tabs = makeTabs([
+      'https://example.de',
+      'https://example.de/foo',
+      'https://example.de/foo/bar',
+      'https://example.de/foo/baz',
+      'https://example.de/qwe/faz',
+      'https://asd.com',
+      'https://asd.com',
+      'https://asd.com/bar/baz',
+      'https://asd.com/bar/baz/123',
+    ]);
+    const plan = planSubdirectoryGroups(tabs, {
+      minTabsPerGroup: 2,
+      respectSubdomains: false,
+      naming: { subdirectory: '{domain}{sep}{path:last}', separator: ' • ' },
+    });
+
+    expect(byKey(plan.groups, 'subdir:example.de/foo')?.title).toBe('Example • Foo');
+    expect(byKey(plan.groups, 'subdir:asd.com/bar/baz')?.title).toBe('Asd • Baz');
   });
 
   it('splits nested paths deepest-first when both meet threshold', () => {
@@ -94,10 +116,20 @@ describe('Subdirectory grouping strategy', () => {
 
     expect(byKey(plan.groups, 'subdir:example.de/foo/bar')).toMatchObject({
       tabIds: [1, 2],
-      title: 'Example • Bar',
+      title: 'Example • Foo',
     });
     expect(plan.groups).toHaveLength(1);
     expect(plan.ungroupedTabIds).toEqual([3]);
+
+    const last = planSubdirectoryGroups(tabs, {
+      minTabsPerGroup: 2,
+      respectSubdomains: false,
+      naming: { subdirectory: '{domain}{sep}{path:last}', separator: ' • ' },
+    });
+    expect(byKey(last.groups, 'subdir:example.de/foo/bar')).toMatchObject({
+      tabIds: [1, 2],
+      title: 'Example • Bar',
+    });
   });
 
   it('normalizes trailing slashes, query strings, and fragments', () => {
@@ -116,8 +148,8 @@ describe('Subdirectory grouping strategy', () => {
     expect(plan.groups[0]).toMatchObject({
       groupKey: 'subdir:example.de/foo/bar',
       tabIds: [1, 2],
-      title: 'Example • Bar',
-      pathSegment: 'Bar',
+      title: 'Example • Foo',
+      pathSegment: 'Foo',
     });
   });
 
@@ -155,8 +187,8 @@ describe('Subdirectory grouping strategy', () => {
     expect(plan.groups).toHaveLength(1);
     expect(plan.groups[0]).toMatchObject({
       groupKey: 'subdir:example.com/foo/a%2fb',
-      title: 'Example • A/b',
-      pathSegment: 'A/b',
+      title: 'Example • Foo',
+      pathSegment: 'Foo',
     });
   });
 

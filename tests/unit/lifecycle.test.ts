@@ -689,7 +689,7 @@ describe('grouping executor and lifecycle', () => {
         .getGroups()
         .map((group) => group.title)
         .sort(),
-    ).toEqual(['Asd', 'Asd • Baz', 'Example • Foo']);
+    ).toEqual(['Asd', 'Asd • Bar', 'Example • Foo']);
     expect(h.getTabs().filter((tab) => tab.groupId === -1)).toHaveLength(2);
   });
 

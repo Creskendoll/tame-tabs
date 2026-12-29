@@ -50,16 +50,25 @@ function normalizeLocale(raw: unknown): LocalePreference {
   return DEFAULT_SETTINGS.locale;
 }
 
+function migrateLegacyPathToken(template: string): string {
+  return template.replaceAll('{pathSegment}', '{path:first}');
+}
+
 function normalizeNaming(raw: unknown): NamingTemplates {
   const input = isRecord(raw) ? raw : {};
   return {
     subdirectory:
       typeof input.subdirectory === 'string'
-        ? input.subdirectory
+        ? migrateLegacyPathToken(input.subdirectory)
         : DEFAULT_SETTINGS.naming.subdirectory,
-    domain: typeof input.domain === 'string' ? input.domain : DEFAULT_SETTINGS.naming.domain,
+    domain:
+      typeof input.domain === 'string'
+        ? migrateLegacyPathToken(input.domain)
+        : DEFAULT_SETTINGS.naming.domain,
     category:
-      typeof input.category === 'string' ? input.category : DEFAULT_SETTINGS.naming.category,
+      typeof input.category === 'string'
+        ? migrateLegacyPathToken(input.category)
+        : DEFAULT_SETTINGS.naming.category,
     separator:
       typeof input.separator === 'string' ? input.separator : DEFAULT_SETTINGS.naming.separator,
   };

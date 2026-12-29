@@ -208,16 +208,44 @@ describe('NamingTemplatesSection dirty-only reset controls', () => {
     expect(html).toContain('YouTube.com');
   });
 
-  it('previews relatable YouTube sample data for subdirectory and domain templates', () => {
-    const subdirectoryHtml = renderToStaticMarkup(
-      createElement(NamingTemplateEditor, {
-        initialNaming: DEFAULT_SETTINGS.naming,
-        updateSettings: async () => null,
-        strategy: 'subdirectory',
-      }),
+  it('previews multi-segment subdirectory sample data for all path tokens and domain templates', () => {
+    const renderSubdirectory = (naming: typeof DEFAULT_SETTINGS.naming) =>
+      renderToStaticMarkup(
+        createElement(NamingTemplateEditor, {
+          initialNaming: naming,
+          updateSettings: async () => null,
+          strategy: 'subdirectory',
+        }),
+      );
+
+    const defaultHtml = renderSubdirectory(DEFAULT_SETTINGS.naming);
+    expect(defaultHtml).toContain('<span class="font-semibold">Github • Acme</span>');
+    expect(defaultHtml).toContain('>{path:first}</button>');
+    expect(defaultHtml).toContain('>{path:last}</button>');
+    expect(defaultHtml).toContain('>{path:full}</button>');
+    expect(defaultHtml).not.toContain('{pathSegment}');
+    expect(defaultHtml).not.toContain('Example • Api');
+
+    const lastHtml = renderSubdirectory({
+      ...DEFAULT_SETTINGS.naming,
+      subdirectory: '{domain}{sep}{path:last}',
+    });
+    expect(lastHtml).toContain('<span class="font-semibold">Github • Pull</span>');
+
+    const fullHtml = renderSubdirectory({
+      ...DEFAULT_SETTINGS.naming,
+      subdirectory: '{domain}{sep}{path:full}',
+    });
+    expect(fullHtml).toContain('<span class="font-semibold">Github • Acme • Web-app • Pull</span>');
+
+    const customSeparatorHtml = renderSubdirectory({
+      ...DEFAULT_SETTINGS.naming,
+      subdirectory: '{domain}{sep}{path:full}',
+      separator: ' / ',
+    });
+    expect(customSeparatorHtml).toContain(
+      '<span class="font-semibold">Github / Acme / Web-app / Pull</span>',
     );
-    expect(subdirectoryHtml).toContain('YouTube • Watch');
-    expect(subdirectoryHtml).not.toContain('Example • Api');
 
     const domainHtml = renderToStaticMarkup(
       createElement(NamingTemplateEditor, {
