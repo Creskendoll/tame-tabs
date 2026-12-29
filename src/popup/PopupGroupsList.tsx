@@ -207,7 +207,7 @@ export default function PopupGroupsList({ snapshot, runAction }: PopupGroupsList
                   </button>
                 </div>
               </div>
-              <div className="collapse-content px-2 pb-2 pt-0">
+              <div className="collapse-content px-2 pt-0">
                 <ul className="space-y-2">
                   {group.tabs.map((tab) => {
                     const tabTitle =
