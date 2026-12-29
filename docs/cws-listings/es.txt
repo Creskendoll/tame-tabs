@@ -1,0 +1,28 @@
+Tame Tabs mantiene tu navegador organizado agrupando las pestañas relacionadas y cerrando los duplicados antes de que se acumulen. Todo funciona 100 % en local, sin cuentas, servidores ni rastreo.
+
+🗂️ Tres estrategias de agrupación
+• Subdirectorio: agrupa las pestañas por sus segmentos de ruta compartidos (p. ej., YouTube • Watch)
+• Dominio base: agrupa las pestañas que comparten el mismo dominio.
+• Categoría del sitio: ordena las pestañas en categorías integradas o según tus propias reglas.
+
+🧹 Prevención de pestañas duplicadas
+• Cierra automáticamente las pestañas duplicadas recién abiertas o navegadas.
+• También disponible bajo demanda desde las opciones o con un atajo de teclado.
+
+🎛️ Control y personalización totales
+• Plantillas personalizadas para nombres de grupo con vista previa en vivo.
+• Categorías personalizadas, colores personalizables para categorías y reglas de dominio.
+• Cambia el nombre, recolorea, desagrupa o disuelve los grupos de pestañas como quieras.
+• Compatibilidad con varios idiomas y tema oscuro.
+
+⌨️ Atajos de teclado
+• Agrupar las pestañas de la ventana actual.
+• Alternar la agrupación automática de pestañas.
+• Cerrar pestañas duplicadas en las ventanas abiertas.
+
+🔒 Privacidad ante todo
+Toda la inspección de pestañas, la agrupación y la detección de duplicados ocurren localmente en tu dispositivo. Ningún dato sale de tu navegador. La IA local opcional usa la API LanguageModel integrada en el dispositivo de Chrome y está desactivada de forma predeterminada.
+
+💻 Totalmente de código abierto
+Puedes auditar el código o instalar tu propia versión desde el código fuente.
+https://github.com/Creskendoll/tame-tabs

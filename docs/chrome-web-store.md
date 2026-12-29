@@ -4,8 +4,8 @@ Internal checklist and store-listing copy for publishing Tame Tabs on the Chrome
 
 ## 1. Store Listing Copy
 
-- **Name:** `Tame Tabs`
-- **Summary (≤ 132 chars):** `Automatically or manually organize browser tabs into clean Chrome Tab Groups and prevent duplicate tabs — 100% local.`
+- **Name:** `Tame Tabs` (kept fixed in `public/manifest.json` and not localized)
+- **Summary (≤ 132 chars):** Localized via `public/_locales/<locale>/messages.json` (`extDescription`). English: `Automatically or manually organize browser tabs into clean Chrome Tab Groups.`
 - **Category:** Productivity
 - **Primary language:** English (United States)
 - **Privacy Policy URL:** `https://github.com/Creskendoll/tame-tabs/blob/main/PRIVACY.md`
@@ -13,25 +13,31 @@ Internal checklist and store-listing copy for publishing Tame Tabs on the Chrome
 
 ### Detailed Description
 
-```text
-Tame Tabs keeps your browser organized by turning related tabs into clean Chrome Tab Groups — automatically or on demand — and closing duplicate tabs before they pile up. Everything runs 100% locally with no accounts, no servers, and no tracking.
+`docs/cws-listings/` is the single source of truth for the Chrome Web Store detailed descriptions in all 8 supported locales:
 
-Three grouping strategies
-• Subdirectory — groups tabs by their deepest shared path segment (e.g. YouTube • Watch) and automatically disambiguates sibling groups with differing parent segments.
-• Base Domain — groups tabs that share the same registrable domain, with optional subdomain separation.
-• Site Category — sorts tabs into 12 built-in categories using your domain rules, URL/title keywords, and optional Chrome Built-in Local AI.
+| Locale | File |
+| --- | --- |
+| `en` | `docs/cws-listings/en.txt` |
+| `de` | `docs/cws-listings/de.txt` |
+| `fr` | `docs/cws-listings/fr.txt` |
+| `tr` | `docs/cws-listings/tr.txt` |
+| `it` | `docs/cws-listings/it.txt` |
+| `es` | `docs/cws-listings/es.txt` |
+| `pt_BR` | `docs/cws-listings/pt_BR.txt` |
+| `pt_PT` | `docs/cws-listings/pt_PT.txt` |
 
-Duplicate tab prevention
-• Automatically closes newly opened or navigated duplicate tabs across windows and focuses the existing tab.
-• Preserves distinct query strings while matching fragments and scrolling the existing tab to the incoming #fragment.
-• Also available on demand via Options or Alt+Shift+D.
+Copy a listing into the **Detailed description** field of the Chrome Web Store Developer Dashboard with:
 
-Full control & customization
-• Tokenized group naming templates ({domain}, {tld}, {subdomain}, {pathSegment}, {category}, {count}, {sep}) with live previews.
-• Custom categories, customizable colors for built-in categories, and global domain rules.
-• Currently Grouped Tabs panel to rename, recolor, ungroup, or dissolve Tame Tabs groups while leaving your own manual groups untouched.
-• 7 languages (English, German, French, Turkish, Italian, Spanish, Portuguese) and 3 themes (System, Light, Dark).
+```bash
+pbcopy < docs/cws-listings/de.txt
 ```
+
+Each file is plain text matching the 6-section layout of the live English listing (`jmifleienklhciahlmhhohngkfbpadof`) with one leading emoji on each section title (`🗂️`, `🧹`, `🎛️`, `⌨️`, `🔒`, `💻`), preserving `https://github.com/Creskendoll/tame-tabs`. Vitest checks locale parity with `public/_locales/`, the 6 emojis, distinct `pt_BR`/`pt_PT` copy, and the 16,000-character Web Store limit.
+
+### What `release.yml` automates vs. Developer Dashboard paste
+
+- **Automated by `release.yml` via `public/_locales/`:** The build copies `public/manifest.json` and all 8 `public/_locales/<locale>/messages.json` catalogs into `tame-tabs-vX.Y.Z.zip`. Uploading a release containing these files automatically syncs the supported languages, localized extension summaries (`extDescription`), and localized keyboard shortcut descriptions (`cmdGroupTabsNow`, `cmdToggleAutoGrouping`, `cmdDeduplicateTabsNow`) to the Chrome Web Store, and unlocks those languages in the Developer Dashboard's Store listing dropdown.
+- **Manual Developer Dashboard step:** Chrome Web Store API v2 has no endpoint to update Store Listing detailed descriptions (or other listing-text fields). After a release that unlocks a locale, open the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) → **Store listing**, select each language (`en`, `de`, `fr`, `tr`, `it`, `es`, `pt_BR`, `pt_PT`), paste the corresponding `docs/cws-listings/<locale>.txt` into the detailed description, and save/submit.
 
 ## 2. Privacy Practices & Permission Justifications
 
@@ -53,6 +59,7 @@ Full control & customization
    ```
    Or let `.github/workflows/release.yml` build `tame-tabs-vX.Y.Z.zip` for a specific commit.
 3. Verify `dist/manifest.json`:
+   - `"default_locale"` is `"en"` and `dist/_locales/<locale>/messages.json` exists for all 8 locales.
    - `"permissions"` includes `"tabs"` and `"host_permissions"` is absent.
    - `"version"` matches `package.json`.
 4. Package `dist/` without a top-level wrapper folder (so `manifest.json` is at the zip root):

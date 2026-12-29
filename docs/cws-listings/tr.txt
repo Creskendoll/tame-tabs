@@ -1,0 +1,28 @@
+Tame Tabs, ilgili sekmeleri gruplayarak ve yinelenenleri yığılmadan önce kapatarak tarayıcınızı düzenli tutar. Her şey %100 yerel olarak çalışır; hesap, sunucu veya izleme yoktur.
+
+🗂️ Üç gruplama stratejisi
+• Alt dizin: sekmeleri ortak yol segmentlerine göre gruplar (ör. YouTube • Watch)
+• Kök alan adı: aynı alan adını paylaşan sekmeleri gruplar.
+• Site kategorisi: sekmeleri yerleşik kategorilere veya kendi kurallarınıza göre sıralar.
+
+🧹 Yinelenen sekme önleme
+• Yeni açılan veya gezinilen yinelenen sekmeleri otomatik olarak kapatır.
+• İsteğe bağlı olarak Seçenekler veya bir klavye kısayolu ile de kullanılabilir.
+
+🎛️ Tam kontrol ve özelleştirme
+• Canlı önizlemeli özel grup adlandırma şablonları.
+• Özel kategoriler, kategoriler için özelleştirilebilir renkler ve alan adı kuralları.
+• Sekme gruplarını istediğiniz gibi yeniden adlandırın, yeniden renklendirin, gruptan çıkarın veya dağıtın.
+• Birden fazla dil ve koyu tema desteği.
+
+⌨️ Klavye kısayolları
+• Etkin penceredeki sekmeleri grupla.
+• Otomatik sekme gruplamayı aç/kapat.
+• Açık pencerelerdeki yinelenen sekmeleri kapat.
+
+🔒 Önce gizlilik
+Tüm sekme incelemesi, gruplama ve yinelenen kontrolü cihazınızda yerel olarak gerçekleşir. Hiçbir veri tarayıcınızdan ayrılmaz. İsteğe bağlı Yerel Yapay Zekâ, Chrome'un cihaz üzerindeki yerleşik LanguageModel API'sini kullanır ve varsayılan olarak devre dışıdır.
+
+💻 Tamamen açık kaynak
+Kodu denetleyebilir veya kaynaktan kendi sürümünüzü yükleyebilirsiniz.
+https://github.com/Creskendoll/tame-tabs

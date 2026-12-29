@@ -1,0 +1,14 @@
+{
+  "extDescription": {
+    "message": "Tarayıcı sekmelerini otomatik veya manuel olarak düzenli Chrome sekme gruplarına yerleştirin."
+  },
+  "cmdGroupTabsNow": {
+    "message": "Etkin penceredeki sekmeleri şimdi grupla"
+  },
+  "cmdToggleAutoGrouping": {
+    "message": "Otomatik sekme gruplamayı aç/kapat"
+  },
+  "cmdDeduplicateTabsNow": {
+    "message": "Açık pencerelerdeki yinelenen sekmeleri kapat"
+  }
+}

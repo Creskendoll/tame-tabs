@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "Tame Tabs",
   "version": "1.0.0",
-  "description": "Automatically or manually organize browser tabs into clean Chrome Tab Groups.",
+  "default_locale": "en",
+  "description": "__MSG_extDescription__",
   "permissions": ["tabs", "tabGroups", "storage"],
   "background": {
     "service_worker": "background.js",
@@ -28,15 +29,15 @@
   "commands": {
     "group-tabs-now": {
       "suggested_key": { "default": "Alt+Shift+G" },
-      "description": "Group tabs in the current window now"
+      "description": "__MSG_cmdGroupTabsNow__"
     },
     "toggle-auto-grouping": {
       "suggested_key": { "default": "Alt+Shift+A" },
-      "description": "Toggle automatic tab grouping"
+      "description": "__MSG_cmdToggleAutoGrouping__"
     },
     "deduplicate-tabs-now": {
       "suggested_key": { "default": "Alt+Shift+D" },
-      "description": "Close duplicate tabs across open windows"
+      "description": "__MSG_cmdDeduplicateTabsNow__"
     }
   }
 }

@@ -1,0 +1,28 @@
+O Tame Tabs mantém seu navegador organizado agrupando abas relacionadas e fechando duplicatas antes que elas se acumulem. Tudo funciona 100% localmente, sem contas, servidores ou rastreamento.
+
+🗂️ Três estratégias de agrupamento
+• Subdiretório: agrupa abas pelos segmentos de caminho em comum (ex.: YouTube • Watch)
+• Domínio base: agrupa abas que compartilham o mesmo domínio.
+• Categoria do site: organiza abas em categorias integradas ou em suas próprias regras.
+
+🧹 Prevenção de abas duplicadas
+• Fecha automaticamente abas duplicadas recém-abertas ou navegadas.
+• Também disponível sob demanda nas opções ou por atalho de teclado.
+
+🎛️ Controle e personalização completos
+• Modelos personalizados de nomes de grupo com pré-visualização ao vivo.
+• Categorias personalizadas, cores personalizáveis para categorias e regras de domínio.
+• Renomeie, recoloque a cor, desagrupe ou desfaça grupos de abas como quiser.
+• Suporte a vários idiomas e tema escuro.
+
+⌨️ Atalhos de teclado
+• Agrupar abas na janela atual.
+• Alternar agrupamento automático de abas.
+• Fechar abas duplicadas nas janelas abertas.
+
+🔒 Privacidade em primeiro lugar
+Toda inspeção de abas, agrupamento e verificação de duplicatas acontece localmente no seu dispositivo. Nenhum dado sai do seu navegador. A IA local opcional usa a API LanguageModel integrada do Chrome no dispositivo e vem desativada por padrão.
+
+💻 Totalmente de código aberto
+Você pode auditar o código ou instalar sua própria versão a partir do código-fonte.
+https://github.com/Creskendoll/tame-tabs
