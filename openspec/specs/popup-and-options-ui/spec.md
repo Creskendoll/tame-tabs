@@ -48,7 +48,7 @@ Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Ta
 - **AND** the Auto-Duplicate Prevention toggle renders immediately in the ON state without a flip transition
 
 ### Requirement: Options Page strategy, naming, and domain override sections
-`src/options/index.html` SHALL render a sticky header with logo, nav links, and centered icon strategy cards (no `"Options"` pill), scoped to the active strategy (`respectSubdomains` for `subdirectory`/`domain`; Categories by Domain for `category`; `YouTube • Watch`/`YouTube` previews). Under `subdirectory` or `domain` when `domainRules.length > 0`, `StrategySection` SHALL show an active-overrides notice with rule count and a `domainOverridesEnabled` toggle.
+`src/options/index.html` SHALL render a sticky header with logo, nav links, and centered icon strategy cards (no `"Options"` pill), scoped to the active strategy (`respectSubdomains` for `subdirectory`/`domain`; Categories by Domain for `category`). `StrategySection` SHALL show an active-overrides notice and toggle when `domainRules.length > 0`. `NamingTemplatesSection` SHALL expose `{path:first}`, `{path:last}`, and `{path:full}` pills with localized tooltips and live previews.
 
 #### Scenario: Top bar is sticky with logo, strategy cards, and no Options pill
 - **WHEN** the user opens `src/options/index.html`
@@ -79,9 +79,14 @@ Clicking the toolbar icon SHALL open `src/popup/index.html` (~340px) with the Ta
 - **THEN** `StrategySection` does NOT render the `"Site Category checks your domain rules first..."` explanation paragraph
 
 #### Scenario: Naming Templates preview uses relatable YouTube sample data
-- **WHEN** `NamingTemplatesSection` renders the default `subdirectory` template (`{domain}{sep}{pathSegment}`)
-- **THEN** the live preview displays `YouTube • Watch` instead of `Example • Api`
-- **AND** the default `domain` template (`{domain}`) preview displays `YouTube`
+- **WHEN** `NamingTemplatesSection` renders previews with separator `" • "`
+- **THEN** the default `subdirectory` template (`{domain}{sep}{path:first}`) displays **`Github • Acme`**, `{domain}{sep}{path:last}` displays **`Github • Pull`**, and `{domain}{sep}{path:full}` displays **`Github • Acme • Web-app • Pull`** (with custom separators reflected in `{path:full}`)
+- **AND** the default `domain` template (`{domain}`) preview displays **`YouTube`**
+
+#### Scenario: Naming Templates exposes path:* token buttons with localized tooltips
+- **WHEN** `NamingTemplatesSection` renders its token bar
+- **THEN** it displays clickable buttons for `{path:first}`, `{path:last}`, and `{path:full}` with non-empty localized `title` tooltips in all 7 locale catalogs (`en-US`, `de`, `fr`, `tr`, `it`, `es`, `pt`)
+- **AND** it does not render a `{pathSegment}` button
 
 #### Scenario: Naming template edits update existing managed group titles without moving tabs
 - **WHEN** the user edits the active strategy's template in `NamingTemplatesSection` while Tame Tabs is enabled
