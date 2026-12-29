@@ -180,6 +180,36 @@ describe('shared ColorPicker', () => {
       expect(html).toContain(`title="${color}"`);
     }
   });
+
+  it('renders a compact icon-only trigger for popup group rows', () => {
+    const html = renderToStaticMarkup(
+      createElement(ColorPicker, {
+        value: 'blue',
+        compact: true,
+        ariaLabel: 'Group color for Trip',
+        onChange: () => undefined,
+      }),
+    );
+    expect(html).toContain('btn btn-ghost btn-xs btn-square');
+    expect(html).toContain('aria-label="Group color for Trip"');
+    expect(html).not.toContain('▾');
+    expect(html).not.toContain('>blue<');
+  });
+
+  it('supports viewport-positioned palettes with custom class and style', () => {
+    const html = renderToStaticMarkup(
+      createElement(ColorPickerPalette, {
+        value: 'blue',
+        onChange: () => undefined,
+        className: 'fixed-palette',
+        style: { position: 'fixed', top: 10, left: 20 },
+      }),
+    );
+    expect(html).toContain('dropdown-content');
+    expect(html).toContain('mt-2');
+    expect(html).toContain('fixed-palette');
+    expect(html).toContain('position:fixed');
+  });
 });
 
 describe('NamingTemplatesSection dirty-only reset controls', () => {

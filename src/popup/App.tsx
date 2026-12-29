@@ -4,6 +4,8 @@ import type { GroupingStrategy } from '../shared/types';
 import { useI18n } from '../ui/useI18n';
 import { sendBackgroundRequest, useSettings } from '../ui/useSettings';
 import { useTheme } from '../ui/theme';
+import { useWindowGroups } from '../ui/useWindowGroups';
+import PopupGroupsList from './PopupGroupsList';
 
 const STRATEGIES: GroupingStrategy[] = ['subdirectory', 'domain', 'category'];
 
@@ -28,6 +30,13 @@ export default function App() {
       : '/icons/icon.svg';
   const [grouping, setGrouping] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const {
+    snapshot,
+    error: groupsError,
+    setError: setGroupsError,
+    refresh: refreshGroups,
+    runAction,
+  } = useWindowGroups();
 
   useEffect(() => {
     if (!feedback) return;
@@ -38,8 +47,10 @@ export default function App() {
   async function handleGroupNow() {
     setGrouping(true);
     setFeedback(null);
+    setGroupsError(null);
     const response = await sendBackgroundRequest<GroupNowResult>({ type: 'GROUP_NOW' });
     if (response.ok) {
+      void refreshGroups();
       const { groupCount, groupedTabCount } = response.data;
       if (groupedTabCount === 0 || groupCount === 0) {
         setFeedback({ kind: 'info', message: t('popup.nothingToGroup') });
@@ -61,7 +72,8 @@ export default function App() {
     }
   }
 
-  const displayedError = feedback?.kind === 'error' ? feedback.message : settingsError;
+  const displayedError =
+    feedback?.kind === 'error' ? feedback.message : (settingsError ?? groupsError);
 
   if (loading) {
     return (
@@ -204,6 +216,8 @@ export default function App() {
           {feedback.message}
         </div>
       ) : null}
+
+      <PopupGroupsList snapshot={snapshot} runAction={runAction} />
     </main>
   );
 }

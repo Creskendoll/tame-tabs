@@ -104,6 +104,34 @@ async function createTab(page: Page, url: string): Promise<number | null> {
   }, url);
 }
 
+async function createUserGroup(page: Page, urls: string[], title: string): Promise<number> {
+  for (const url of urls) {
+    const tab = await context.newPage();
+    await tab.goto(url, { waitUntil: 'domcontentloaded' });
+  }
+  return page.evaluate(
+    async ({ targetUrls, groupTitle }) => {
+      const api = (globalThis as unknown as { chrome: typeof chrome }).chrome;
+      const tabs = await api.tabs.query({});
+      const tabIds = targetUrls.map((url) => {
+        const match = tabs.find((tab) => tab.url === url);
+        if (match?.id === undefined) throw new Error(`Tab not found for ${url}`);
+        return match.id;
+      });
+      const groupId = await api.tabs.group({ tabIds: tabIds as [number, ...number[]] });
+      await api.tabGroups.update(groupId, { title: groupTitle });
+      return groupId;
+    },
+    { targetUrls: urls, groupTitle: title },
+  );
+}
+
+function collapseRow(page: Page, title: string) {
+  return page
+    .locator('.collapse')
+    .filter({ has: page.locator('.collapse-title').filter({ hasText: title }) });
+}
+
 async function openSampleTabs(page: Page, urls: string[]): Promise<number> {
   const windowId = await page.evaluate(async () => {
     const api = (globalThis as unknown as { chrome: typeof chrome }).chrome;
@@ -141,7 +169,8 @@ test.beforeAll(async () => {
 
   await context.route(/^https?:\/\//, async (route) => {
     const url = route.request().url();
-    const title = SAMPLE_PAGES[url] ?? 'Sample page';
+    const parsed = new URL(url);
+    const title = SAMPLE_PAGES[url] ?? `Sample ${parsed.hostname}${parsed.pathname}`;
     await route.fulfill({
       status: 200,
       contentType: 'text/html',
@@ -358,6 +387,7 @@ test('options renders sticky header, strategy-scoped sections, and live theme an
   await expect(header.locator('a[href="#local-ai"]')).toHaveCount(0);
   await expect(page.getByText('Github • Acme', { exact: true })).toBeVisible();
   await expect(page.getByText('YouTube', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Example • Api', { exact: true })).toHaveCount(0);
 
   await domainCard.click();
   await expect(domainCard).toHaveAttribute('aria-pressed', 'true');
@@ -705,4 +735,258 @@ test('options layout stays contained in German across strategies and themes', as
     patch: { locale: 'en-US', strategy: 'subdirectory', theme: 'system' },
   });
   await page.close();
+});
+
+test('popup tab group management works end-to-end for managed and user-created groups', async () => {
+  const control = await context.newPage();
+  await control.goto(`chrome-extension://${extensionId}/src/options/index.html`);
+  await sendMessage(control, {
+    type: 'UPDATE_SETTINGS',
+    patch: {
+      enabled: true,
+      autoGrouping: false,
+      autoPreventDuplicates: false,
+      strategy: 'category',
+      minTabsPerGroup: 2,
+      locale: 'en-US',
+      theme: 'light',
+      domainOverridesEnabled: false,
+      domainRules: [],
+    },
+  });
+
+  const windowId = await control.evaluate(async () => {
+    const api = (globalThis as unknown as { chrome: typeof chrome }).chrome;
+    const current = await api.windows.getLastFocused();
+    return current.id ?? 1;
+  });
+  const existing = await sendMessage<WindowGroupSnapshot>(control, {
+    type: 'GET_WINDOW_SNAPSHOT',
+    windowId,
+  });
+  for (const group of existing.data?.groups ?? []) {
+    await sendMessage(control, { type: 'DISSOLVE_MANAGED_GROUP', groupId: group.groupId });
+  }
+  await control.evaluate(async () => {
+    const api = (globalThis as unknown as { chrome: typeof chrome }).chrome;
+    const current = await api.tabs.getCurrent();
+    if (current?.id === undefined) return;
+    const tabs = await api.tabs.query({});
+    const otherIds = tabs
+      .map((tab) => tab.id)
+      .filter((id): id is number => id !== undefined && id !== current.id);
+    if (otherIds.length > 0) await api.tabs.remove(otherIds);
+  });
+
+  const popup = await context.newPage();
+  await popup.setViewportSize({ width: 340, height: 640 });
+  await popup.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  await expect(popup.getByRole('heading', { name: 'Tame Tabs' })).toBeVisible();
+  await expect(popup.getByRole('heading', { name: 'Tab groups' })).toHaveCount(0);
+  await expect(popup.locator('.collapse')).toHaveCount(0);
+
+  const sampleWindowId = await openSampleTabs(control, Object.keys(SAMPLE_PAGES));
+  expect(sampleWindowId).toBe(windowId);
+  await popup.getByRole('button', { name: 'Group Tabs Now' }).click();
+  await expect(popup.getByRole('heading', { name: 'Tab groups' })).toBeVisible();
+  await expect(popup.locator('.collapse')).toHaveCount(2);
+  await expect(popup.locator('.collapse-open')).toHaveCount(0);
+
+  const groupsSection = popup.locator('section').filter({
+    has: popup.getByRole('heading', { name: 'Tab groups' }),
+  });
+  await expect(groupsSection).not.toContainText('subdir:');
+  await expect(groupsSection).not.toContainText('User group');
+  await expect(groupsSection).not.toContainText('Tame Tabs');
+
+  const tripGroupId = await createUserGroup(
+    control,
+    ['https://trip.example.com/hotel', 'https://trip.example.com/flight'],
+    'Trip',
+  );
+  const tripRow = collapseRow(popup, 'Trip');
+  await expect(tripRow).toBeVisible();
+  await expect(groupsSection).not.toContainText('User group');
+  await expect(tripRow.getByRole('button', { name: 'Group color for Trip' })).toBeVisible();
+
+  const developmentRow = collapseRow(popup, 'Development');
+  const newsRow = collapseRow(popup, 'News');
+  await developmentRow.getByRole('button', { name: 'Show tabs in Development' }).click();
+  await expect(developmentRow).toHaveClass(/collapse-open/);
+  await expect(developmentRow.getByText('Programming question', { exact: true })).toBeVisible();
+  await expect(
+    developmentRow.getByText('https://github.com/org/repo', { exact: true }),
+  ).toHaveCount(0);
+  await expect(developmentRow.locator('button[title="https://github.com/org/repo"]')).toBeVisible();
+  await newsRow.getByRole('button', { name: 'Show tabs in News' }).click();
+  await expect(newsRow).toHaveClass(/collapse-open/);
+  await expect(developmentRow).toHaveClass(/collapse-close/);
+  await newsRow.getByRole('button', { name: 'Hide tabs in News' }).click();
+  await expect(popup.locator('.collapse-open')).toHaveCount(0);
+
+  await developmentRow.getByRole('button', { name: 'Rename group Development' }).click();
+  const titleInput = popup.getByLabel('Group title');
+  await expect(titleInput).toBeFocused();
+  await titleInput.fill('Temp');
+  await titleInput.press('Escape');
+  await expect(popup.getByRole('button', { name: 'Show tabs in Development' })).toBeVisible();
+
+  const developmentGroupId = (
+    await sendMessage<WindowGroupSnapshot>(popup, { type: 'GET_WINDOW_SNAPSHOT', windowId })
+  ).data?.groups.find((group) => group.title === 'Development')?.groupId;
+  expect(developmentGroupId).toBeDefined();
+  await popup.getByRole('button', { name: 'Rename group Development' }).click();
+  await popup.getByLabel('Group title').fill('Work');
+  await popup.getByLabel('Group title').press('Enter');
+  await expect(popup.getByRole('button', { name: 'Show tabs in Work' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Reset title to Development' }).click();
+  await expect(popup.getByRole('button', { name: 'Show tabs in Development' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Reset title to Development' })).toHaveCount(0);
+
+  await popup.getByRole('button', { name: 'Group color for Development' }).click();
+  const palette = popup.getByRole('group', { name: 'Choose color' });
+  await expect(palette).toBeVisible();
+  await palette.getByRole('button', { name: 'purple', exact: true }).click();
+  await expect(palette).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const snapshot = await sendMessage<WindowGroupSnapshot>(popup, {
+        type: 'GET_WINDOW_SNAPSHOT',
+        windowId,
+      });
+      return snapshot.data?.groups.find((group) => group.groupId === developmentGroupId)?.color;
+    })
+    .toBe('purple');
+
+  const developmentRowNow = collapseRow(popup, 'Development');
+  await developmentRowNow.getByRole('button', { name: 'Show tabs in Development' }).click();
+  await expect(popup.getByRole('button', { name: 'Ungroup Programming question' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Ungroup Programming question' }).click();
+  await expect
+    .poll(async () => {
+      const snapshot = await sendMessage<WindowGroupSnapshot>(popup, {
+        type: 'GET_WINDOW_SNAPSHOT',
+        windowId,
+      });
+      return snapshot.data?.groups.find((group) => group.groupId === developmentGroupId)?.tabs
+        .length;
+    })
+    .toBe(2);
+  await expect(popup.getByRole('button', { name: 'Ungroup Programming question' })).toHaveCount(0);
+  await developmentRowNow.getByRole('button', { name: 'Hide tabs in Development' }).click();
+
+  await popup.getByRole('button', { name: 'Dissolve group News' }).click();
+  await expect(collapseRow(popup, 'News')).toHaveCount(0);
+
+  await popup.getByRole('button', { name: 'Rename group Trip' }).click();
+  await popup.getByLabel('Group title').fill('Holiday');
+  await popup.getByLabel('Group title').press('Enter');
+  await expect(popup.getByRole('button', { name: 'Show tabs in Holiday' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Group color for Holiday' }).click();
+  const tripPalette = popup.getByRole('group', { name: 'Choose color' });
+  await expect(tripPalette).toBeVisible();
+  await tripPalette.getByRole('button', { name: 'pink', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const snapshot = await sendMessage<WindowGroupSnapshot>(popup, {
+        type: 'GET_WINDOW_SNAPSHOT',
+        windowId,
+      });
+      return snapshot.data?.groups.find((group) => group.groupId === tripGroupId)?.color;
+    })
+    .toBe('pink');
+
+  const holidayRow = collapseRow(popup, 'Holiday');
+  await holidayRow.getByRole('button', { name: 'Show tabs in Holiday' }).click();
+  await expect(holidayRow.locator('button[title="https://trip.example.com/hotel"]')).toBeVisible();
+  const holidayTab = (
+    await sendMessage<WindowGroupSnapshot>(popup, { type: 'GET_WINDOW_SNAPSHOT', windowId })
+  ).data?.groups.find((candidate) => candidate.groupId === tripGroupId)?.tabs[0];
+  const holidayTabTitle = holidayTab?.title || holidayTab?.url || `Tab ${holidayTab?.tabId}`;
+  await holidayRow.getByRole('button', { name: `Ungroup ${holidayTabTitle}` }).click();
+  await expect
+    .poll(async () => {
+      const snapshot = await sendMessage<WindowGroupSnapshot>(popup, {
+        type: 'GET_WINDOW_SNAPSHOT',
+        windowId,
+      });
+      const group = snapshot.data?.groups.find((candidate) => candidate.groupId === tripGroupId);
+      return group ? { tabs: group.tabs.length, managed: group.managedByTameTabs } : null;
+    })
+    .toEqual({ tabs: 1, managed: false });
+  await popup.getByRole('button', { name: 'Dissolve group Holiday' }).click();
+  await expect(collapseRow(popup, 'Holiday')).toHaveCount(0);
+
+  const manualGroupId = await createUserGroup(
+    control,
+    ['https://manual.example.com/a', 'https://manual.example.com/b'],
+    'Manual',
+  );
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/src/options/index.html`);
+  await expect(options.locator('#grouped-tabs')).toBeVisible();
+  const manualRow = options.locator('#grouped-tabs article').filter({ hasText: 'User group' });
+  await expect(manualRow).toHaveCount(1);
+  const manualTitleInput = manualRow.getByLabel('Group title');
+  await expect(manualTitleInput).toHaveValue('Manual');
+  await expect(manualRow.getByRole('button', { name: 'Dissolve group' })).toBeVisible();
+  await expect(manualRow.locator('button[aria-expanded]')).toHaveCount(1);
+  await expect(manualRow.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
+
+  await manualTitleInput.fill('Manual Renamed');
+  await manualTitleInput.press('Tab');
+  await expect
+    .poll(async () => {
+      const snapshot = await sendMessage<WindowGroupSnapshot>(options, {
+        type: 'GET_WINDOW_SNAPSHOT',
+        windowId,
+      });
+      const group = snapshot.data?.groups.find((candidate) => candidate.groupId === manualGroupId);
+      return group ? { title: group.title, managed: group.managedByTameTabs } : null;
+    })
+    .toEqual({ title: 'Manual Renamed', managed: false });
+
+  await manualRow.getByRole('button', { name: 'Group color for Manual Renamed' }).click();
+  const optionsPalette = options.getByRole('group', { name: 'Choose color' });
+  await expect(optionsPalette).toBeVisible();
+  await optionsPalette.getByRole('button', { name: 'orange', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const snapshot = await sendMessage<WindowGroupSnapshot>(options, {
+        type: 'GET_WINDOW_SNAPSHOT',
+        windowId,
+      });
+      const group = snapshot.data?.groups.find((candidate) => candidate.groupId === manualGroupId);
+      return group ? { color: group.color, managed: group.managedByTameTabs } : null;
+    })
+    .toEqual({ color: 'orange', managed: false });
+
+  await expect(manualRow.getByRole('button', { name: 'Ungroup', exact: true })).toHaveCount(2);
+  await manualRow.getByRole('button', { name: 'Ungroup', exact: true }).first().click();
+  await expect
+    .poll(async () => {
+      const snapshot = await sendMessage<WindowGroupSnapshot>(options, {
+        type: 'GET_WINDOW_SNAPSHOT',
+        windowId,
+      });
+      return snapshot.data?.groups.find((candidate) => candidate.groupId === manualGroupId)?.tabs
+        .length;
+    })
+    .toBe(1);
+
+  await manualRow.getByRole('button', { name: 'Dissolve group' }).click();
+  await expect(manualRow).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const snapshot = await sendMessage<WindowGroupSnapshot>(options, {
+        type: 'GET_WINDOW_SNAPSHOT',
+        windowId,
+      });
+      return snapshot.data?.groups.some((candidate) => candidate.groupId === manualGroupId);
+    })
+    .toBe(false);
+
+  for (const page of [popup, options, control]) {
+    if (!page.isClosed()) await page.close();
+  }
 });

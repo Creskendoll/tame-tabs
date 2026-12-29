@@ -284,47 +284,98 @@ describe('CP3.2 managed group router actions', () => {
     expect(h.managedRecords()['200']).toMatchObject({ customColor: true });
   });
 
-  it('rejects rename, recolor, dissolve, and ungroup on user-created groups', async () => {
-    const h = setup({ minTabsPerGroup: 2 });
+  it('mutates user-created groups explicitly without adopting them', async () => {
+    const h = setup({ minTabsPerGroup: 2 }, { '200': managedRecord(200) });
+    h.addGroup({ id: 200, title: 'Managed' });
     h.addGroup({ id: 500, title: 'Manual', color: 'grey' });
-    const userTab = h.addTab({ url: 'https://example.com/a', groupId: 500 });
+    const managedTab = h.addTab({ url: 'https://example.com/a', groupId: 200 });
+    const userTabA = h.addTab({ url: 'https://example.org/a', groupId: 500 });
+    const userTabB = h.addTab({ url: 'https://example.org/b', groupId: 500 });
 
     const rename = await handleMessage({
       type: 'RENAME_MANAGED_GROUP',
       groupId: 500,
-      title: 'Nope',
+      title: 'Trip',
     });
-    expect(rename).toMatchObject({
-      ok: false,
-      error: { code: 'GROUP_NOT_MANAGED' },
-    });
+    expect(rename).toMatchObject({ ok: true });
+    expect(h.getGroup(500)?.title).toBe('Trip');
+    expect(h.managedRecords()['500']).toBeUndefined();
 
     const recolor = await handleMessage({
       type: 'RECOLOR_MANAGED_GROUP',
       groupId: 500,
-      color: 'red',
+      color: 'pink',
+    });
+    expect(recolor).toMatchObject({ ok: true });
+    expect(h.getGroup(500)?.color).toBe('pink');
+    expect(h.managedRecords()['500']).toBeUndefined();
+
+    const ungroup = await handleMessage({ type: 'UNGROUP_TAB', tabId: userTabA.id });
+    expect(ungroup).toMatchObject({ ok: true });
+    expect(h.getTab(userTabA.id).groupId).toBe(-1);
+    expect(h.getTab(userTabB.id).groupId).toBe(500);
+    expect(h.getGroup(500)).toBeDefined();
+    expect(h.managedRecords()['500']).toBeUndefined();
+
+    const dissolve = await handleMessage({ type: 'DISSOLVE_MANAGED_GROUP', groupId: 500 });
+    expect(dissolve).toMatchObject({ ok: true, data: null });
+    expect(h.getTab(userTabB.id).groupId).toBe(-1);
+    expect(h.getGroup(500)).toBeUndefined();
+    expect(h.getTab(managedTab.id).groupId).toBe(200);
+    expect(h.managedRecords()['200']).toEqual(managedRecord(200));
+    expect(h.managedRecords()['500']).toBeUndefined();
+  });
+
+  it('returns GROUP_NOT_FOUND when mutating a nonexistent group', async () => {
+    const h = setup({ minTabsPerGroup: 2 });
+    h.addGroup({ id: 500, title: 'Manual', color: 'grey' });
+    h.addTab({ url: 'https://example.org/a', groupId: 500 });
+
+    const rename = await handleMessage({
+      type: 'RENAME_MANAGED_GROUP',
+      groupId: 999,
+      title: 'Missing',
+    });
+    expect(rename).toMatchObject({
+      ok: false,
+      error: { code: 'GROUP_NOT_FOUND', message: 'Group 999 not found.' },
+    });
+
+    const recolor = await handleMessage({
+      type: 'RECOLOR_MANAGED_GROUP',
+      groupId: 999,
+      color: 'pink',
     });
     expect(recolor).toMatchObject({
       ok: false,
-      error: { code: 'GROUP_NOT_MANAGED' },
+      error: { code: 'GROUP_NOT_FOUND', message: 'Group 999 not found.' },
     });
 
-    const dissolve = await handleMessage({ type: 'DISSOLVE_MANAGED_GROUP', groupId: 500 });
+    const dissolve = await handleMessage({ type: 'DISSOLVE_MANAGED_GROUP', groupId: 999 });
     expect(dissolve).toMatchObject({
       ok: false,
-      error: { code: 'GROUP_NOT_MANAGED' },
-    });
-
-    const ungroup = await handleMessage({ type: 'UNGROUP_TAB', tabId: userTab.id });
-    expect(ungroup).toMatchObject({
-      ok: false,
-      error: { code: 'GROUP_NOT_MANAGED' },
+      error: { code: 'GROUP_NOT_FOUND', message: 'Group 999 not found.' },
     });
 
     expect(h.updateGroup).not.toHaveBeenCalled();
     expect(h.ungroupTabs).not.toHaveBeenCalled();
-    expect(h.getGroup(500)?.title).toBe('Manual');
-    expect(h.getTab(userTab.id).groupId).toBe(500);
+  });
+
+  it('returns INVALID_SETTINGS for an invalid color on a user-created group', async () => {
+    const h = setup({ minTabsPerGroup: 2 });
+    h.addGroup({ id: 500, title: 'Manual', color: 'grey' });
+    h.addTab({ url: 'https://example.org/a', groupId: 500 });
+
+    const recolor = await handleMessage({
+      type: 'RECOLOR_MANAGED_GROUP',
+      groupId: 500,
+      color: 'magenta' as never,
+    });
+    expect(recolor).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_SETTINGS' },
+    });
+    expect(h.updateGroup).not.toHaveBeenCalled();
     expect(h.managedRecords()).toEqual({});
   });
 
